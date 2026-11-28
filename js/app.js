@@ -479,9 +479,6 @@
             <div class="hero-greeting">👋 ${escapeHtml(t('greetingPrefix'))} ${escapeHtml(currentAccount ? currentAccount.displayName : '')}</div>
             <div class="hero-label">${escapeHtml(t('totalBalance'))}</div>
           </div>
-          <button class="hero-rate-pill" data-action="edit-rate" type="button">
-            $1 = ${Number(state.settings.exchangeRate).toLocaleString('en-US')} ៛
-          </button>
         </div>
         <div class="hero-dual-grid">
           <div class="hero-curr-box">
@@ -2086,33 +2083,6 @@
     });
   }
 
-  function openExchangeRateModal() {
-    openModal(`
-      <div class="modal-header">
-        <h3 class="modal-title">💱 ${escapeHtml(t('exchangeRateLabel'))}</h3>
-        <button class="icon-btn" data-action="close-modal" type="button">✕</button>
-      </div>
-      <form id="rate-form" class="form-stack">
-        <div class="form-group">
-          <label for="rate-input">1 USD = ____ KHR (៛)</label>
-          <input id="rate-input" class="input amount-input-lg" type="number" step="1" min="100" required value="${state.settings.exchangeRate}" />
-        </div>
-        <div class="modal-footer">
-          <button class="btn btn-secondary" data-action="close-modal" type="button">${escapeHtml(t('cancel'))}</button>
-          <button class="btn btn-primary" type="submit">${escapeHtml(t('save'))}</button>
-        </div>
-      </form>
-    `);
-    document.getElementById('rate-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      state.settings.exchangeRate = E.sanitizeExchangeRate(document.getElementById('rate-input').value);
-      saveState();
-      closeModal();
-      render();
-      showToast(t('toastSaved'));
-    });
-  }
-
   function openSettingsModal() {
     openModal(`
       <div class="modal-header">
@@ -2153,11 +2123,6 @@
             <button class="filter-pill ${state.settings.theme === 'light' ? 'active' : ''}" data-set-theme="light" type="button">${escapeHtml(t('lightMode'))}</button>
             <button class="filter-pill ${state.settings.theme === 'dark' ? 'active' : ''}" data-set-theme="dark" type="button">${escapeHtml(t('darkMode'))}</button>
           </div>
-        </div>
-
-        <div class="setting-row">
-          <span style="font-weight:700;font-size:0.86rem;">🏦 ${escapeHtml(t('exchangeRateLabel'))}</span>
-          <button id="btn-set-rate-inline" class="btn btn-secondary btn-sm" type="button">$1 = ${Number(state.settings.exchangeRate).toLocaleString('en-US')} ៛</button>
         </div>
 
         <div class="card" style="padding:12px;">
@@ -2228,8 +2193,6 @@
         openSettingsModal();
       });
     });
-
-    document.getElementById('btn-set-rate-inline').addEventListener('click', openExchangeRateModal);
 
     document.getElementById('add-cat-form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -2373,7 +2336,6 @@
         if (act === 'next-year') return shiftYear(1);
         if (act === 'open-wallets') return openWalletsModal(null);
         if (act === 'add-wallet') return openWalletsModal('NEW');
-        if (act === 'edit-rate') return openExchangeRateModal();
         if (act === 'goto-budgets') { ui.activeTab = 'budgets'; return render(); }
         if (act === 'goto-history') { ui.activeTab = 'history'; return render(); }
         if (act === 'goto-yearly-report') { ui.activeTab = 'reports'; ui.reportMode = 'yearly'; ui.reportFocus = 'all'; return render(); }
