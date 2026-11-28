@@ -354,6 +354,70 @@ button, input, select, textarea {
   margin-bottom: 14px;
 }
 
+.hero-dual-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 10px 0 12px;
+}
+
+.hero-curr-box {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+
+.hero-curr-tag {
+  font-size: 0.72rem;
+  opacity: 0.88;
+  margin-bottom: 3px;
+}
+
+.hero-curr-val {
+  font-size: 1.28rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.dual-val-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dual-val-main {
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.dual-val-sub {
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.section-curr-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.curr-split-block {
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-subtle);
+  margin-top: 10px;
+}
+
+.curr-split-block:first-child {
+  padding-top: 0;
+  border-top: none;
+  margin-top: 0;
+}
+
 .wallet-strip {
   display: flex;
   gap: 8px;

@@ -18,6 +18,7 @@
     reportCatType: 'expense',
     historyPeriod: 'month',
     historyType: 'all',
+    historyCurrency: 'all',
     historyWalletId: 'all',
     historyCategoryId: 'all',
     historySearch: ''
@@ -66,14 +67,6 @@
     return I.t(lang(), key);
   }
 
-  function dispCurr() {
-    return E.normalizeCurrency(state.settings.displayCurrency);
-  }
-
-  function altCurr() {
-    return dispCurr() === 'USD' ? 'KHR' : 'USD';
-  }
-
   function escapeHtml(str) {
     return String(str === undefined || str === null ? '' : str)
       .replace(/&/g, '&amp;')
@@ -84,7 +77,7 @@
   }
 
   function fmt(amount, currency, opts) {
-    return E.formatMoney(amount, currency || dispCurr(), opts);
+    return E.formatMoney(amount, currency || 'USD', opts);
   }
 
   function fmtConv(amount, fromCurr, toCurr) {
@@ -132,8 +125,8 @@
     applyThemeAndLangAttributes();
     document.getElementById('header-title').textContent = t('appName');
     document.getElementById('header-subtitle').textContent = t('appSubtitle');
-    document.getElementById('btn-toggle-currency').textContent = dispCurr() === 'USD' ? 'USD $' : 'KHR ៛';
     document.getElementById('btn-toggle-lang').textContent = lang() === 'km' ? 'ខ្មែរ' : 'EN';
+    document.getElementById('btn-toggle-theme').textContent = state.settings.theme === 'dark' ? '☀️' : '🌙';
     document.getElementById('lbl-install-short').textContent = t('installBtn');
 
     document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -153,6 +146,21 @@
         <button class="period-nav-btn" data-action="${mode === 'year' ? 'prev-year' : 'prev-month'}" type="button" aria-label="Previous">‹</button>
         <div class="period-label">${escapeHtml(label)}</div>
         <button class="period-nav-btn" data-action="${mode === 'year' ? 'next-year' : 'next-month'}" type="button" aria-label="Next">›</button>
+      </div>
+    `;
+  }
+
+  function renderDualValStack(usdVal, khrVal, mode) {
+    const clsFor = (val) => {
+      if (mode === 'income') return 'text-income';
+      if (mode === 'expense') return 'text-expense';
+      if (mode === 'signed') return val >= 0 ? 'text-income' : 'text-expense';
+      return '';
+    };
+    return `
+      <div class="dual-val-stack">
+        <div class="dual-val-main ${clsFor(usdVal)}">${escapeHtml(fmt(usdVal, 'USD'))}</div>
+        <div class="dual-val-sub ${clsFor(khrVal)}">${escapeHtml(fmt(khrVal, 'KHR'))}</div>
       </div>
     `;
   }
@@ -179,6 +187,28 @@
         </div>
       </div>
     `;
+  }
+
+  function renderDualBudgetSummaryBlocks(dualBudget, titlePrefix) {
+    const usd = dualBudget.USD;
+    const khr = dualBudget.KHR;
+    const hasUSD = usd.overallLimit > 0;
+    const hasKHR = khr.overallLimit > 0;
+    if (!hasUSD && !hasKHR) {
+      return `
+        <div class="progress-wrap">
+          <div class="progress-meta">
+            <span>${escapeHtml(titlePrefix)}</span>
+            <span class="badge badge-neutral">${escapeHtml(t('unset'))}</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill fill-safe" style="width:0%"></div></div>
+        </div>
+      `;
+    }
+    let html = '';
+    if (hasUSD) html += renderProgressBlock(`${titlePrefix} ($)`, usd.spent, usd.overallLimit, usd.percent, usd.status, 'USD');
+    if (hasKHR) html += renderProgressBlock(`${titlePrefix} (៛)`, khr.spent, khr.overallLimit, khr.percent, khr.status, 'KHR');
+    return html;
   }
 
   function renderTxItem(tx) {
@@ -216,12 +246,9 @@
       ? `${wallet ? I.getWalletLabel(wallet, lang()) : ''} → ${toWallet ? I.getWalletLabel(toWallet, lang()) : ''}`
       : (wallet ? I.getWalletLabel(wallet, lang()) : '');
 
-    const showSecondary = tx.currency !== dispCurr();
-    const secondaryHtml = showSecondary
-      ? `<div class="tx-conv">≈ ${escapeHtml(fmtConv(tx.amount, tx.currency, dispCurr()))}</div>`
-      : (tx.type === 'transfer' && tx.toCurrency && tx.toCurrency !== tx.currency
-        ? `<div class="tx-conv">→ ${escapeHtml(fmt(tx.toAmount || 0, tx.toCurrency))}</div>`
-        : '');
+    const transferTargetHtml = (tx.type === 'transfer' && tx.toCurrency && tx.toCurrency !== tx.currency)
+      ? `<div class="tx-conv">→ ${escapeHtml(fmt(tx.toAmount || 0, tx.toCurrency))}</div>`
+      : '';
 
     return `
       <div class="tx-item" data-action="edit-tx" data-id="${escapeHtml(tx.id)}">
@@ -237,24 +264,26 @@
         </div>
         <div class="tx-amount-col">
           <div class="tx-amount ${amountClass}">${amountPrefix}${escapeHtml(fmt(tx.amount, tx.currency))}</div>
-          ${secondaryHtml}
+          ${transferTargetHtml}
         </div>
       </div>
     `;
   }
 
   function renderHome() {
-    const curr = dispCurr();
-    const other = altCurr();
-    const totalBal = E.getTotalNetBalance(state, curr);
-    const totalOther = E.getTotalNetBalance(state, other);
+    const sepBal = E.getSeparateNetBalances(state);
     const walletBalances = E.getWalletBalances(state);
-    const mSum = E.getMonthlySummary(state, ui.selectedYear, ui.selectedMonth, curr);
-    const ySum = E.getYearlySummary(state, ui.selectedYear, curr);
-    const mBudget = E.getMonthlyBudgetProgress(state, ui.selectedYear, ui.selectedMonth, curr);
-    const yBudget = E.getYearlyBudgetProgress(state, ui.selectedYear, curr);
+    const mSum = E.getMonthlySummary(state, ui.selectedYear, ui.selectedMonth, 'USD');
+    const ySum = E.getYearlySummary(state, ui.selectedYear, 'USD');
+    const mDualBudget = E.getDualBudgetProgress(state, ui.selectedYear, ui.selectedMonth, false);
+    const yDualBudget = E.getDualBudgetProgress(state, ui.selectedYear, ui.selectedMonth, true);
     const pendingRec = E.getPendingRecurringForMonth(state, ui.selectedYear, ui.selectedMonth);
     const recentTxs = E.filterTransactions(state, { year: ui.selectedYear, month: ui.selectedMonth }).slice(0, 6);
+
+    const mUsd = mSum.byCurrency.USD;
+    const mKhr = mSum.byCurrency.KHR;
+    const yUsd = ySum.byCurrency.USD;
+    const yKhr = ySum.byCurrency.KHR;
 
     const walletPillsHtml = walletBalances.map((entry) => `
       <button class="wallet-pill" data-action="open-wallets" type="button">
@@ -284,8 +313,16 @@
             $1 = ${Number(state.settings.exchangeRate).toLocaleString('en-US')} ៛
           </button>
         </div>
-        <div class="hero-balance">${escapeHtml(fmt(totalBal, curr))}</div>
-        <div class="hero-secondary">≈ ${escapeHtml(fmt(totalOther, other))}</div>
+        <div class="hero-dual-grid">
+          <div class="hero-curr-box">
+            <div class="hero-curr-tag">💵 ${escapeHtml(t('usdBalance'))}</div>
+            <div class="hero-curr-val">${escapeHtml(fmt(sepBal.USD, 'USD'))}</div>
+          </div>
+          <div class="hero-curr-box">
+            <div class="hero-curr-tag">🇰🇭 ${escapeHtml(t('khrBalance'))}</div>
+            <div class="hero-curr-val">${escapeHtml(fmt(sepBal.KHR, 'KHR'))}</div>
+          </div>
+        </div>
         <div class="wallet-strip">
           ${walletPillsHtml}
           <button class="wallet-pill-add" data-action="add-wallet" type="button">＋ ${escapeHtml(t('addWallet'))}</button>
@@ -303,19 +340,18 @@
         <div class="kpi-grid-3">
           <div class="stat-box">
             <div class="stat-label">↗ ${escapeHtml(t('income'))}</div>
-            <div class="stat-val text-income">${escapeHtml(fmt(mSum.income, curr))}</div>
+            ${renderDualValStack(mUsd.income, mKhr.income, 'income')}
           </div>
           <div class="stat-box">
             <div class="stat-label">↘ ${escapeHtml(t('expense'))}</div>
-            <div class="stat-val text-expense">${escapeHtml(fmt(mSum.expense, curr))}</div>
+            ${renderDualValStack(mUsd.expense, mKhr.expense, 'expense')}
           </div>
           <div class="stat-box">
             <div class="stat-label">💰 ${escapeHtml(t('netBalance'))}</div>
-            <div class="stat-val ${mSum.net >= 0 ? 'text-income' : 'text-expense'}">${escapeHtml(fmt(mSum.net, curr))}</div>
-            <div class="stat-sub">${escapeHtml(t('savingsRate'))}: ${mSum.savingsRate}%</div>
+            ${renderDualValStack(mUsd.net, mKhr.net, 'signed')}
           </div>
         </div>
-        ${renderProgressBlock(t('monthlyBudget'), mBudget.spent, mBudget.overallLimit, mBudget.percent, mBudget.status, curr)}
+        ${renderDualBudgetSummaryBlocks(mDualBudget, t('monthlyBudget'))}
       </section>
 
       <section class="card">
@@ -326,19 +362,18 @@
         <div class="kpi-grid-3">
           <div class="stat-box">
             <div class="stat-label">↗ ${escapeHtml(t('yearlyIncome'))}</div>
-            <div class="stat-val text-income">${escapeHtml(fmt(ySum.income, curr))}</div>
+            ${renderDualValStack(yUsd.income, yKhr.income, 'income')}
           </div>
           <div class="stat-box">
             <div class="stat-label">↘ ${escapeHtml(t('yearlyExpense'))}</div>
-            <div class="stat-val text-expense">${escapeHtml(fmt(ySum.expense, curr))}</div>
+            ${renderDualValStack(yUsd.expense, yKhr.expense, 'expense')}
           </div>
           <div class="stat-box">
             <div class="stat-label">💰 ${escapeHtml(t('netBalance'))}</div>
-            <div class="stat-val ${ySum.net >= 0 ? 'text-income' : 'text-expense'}">${escapeHtml(fmt(ySum.net, curr))}</div>
-            <div class="stat-sub">${escapeHtml(t('savingsRate'))}: ${ySum.savingsRate}%</div>
+            ${renderDualValStack(yUsd.net, yKhr.net, 'signed')}
           </div>
         </div>
-        ${yBudget.overallLimit > 0 ? renderProgressBlock(t('yearlyBudget'), yBudget.spent, yBudget.overallLimit, yBudget.percent, yBudget.status, curr) : ''}
+        ${(yDualBudget.USD.overallLimit > 0 || yDualBudget.KHR.overallLimit > 0) ? renderDualBudgetSummaryBlocks(yDualBudget, t('yearlyBudget')) : ''}
       </section>
 
       <section class="card">
@@ -359,23 +394,29 @@
   }
 
   function renderHistory() {
-    const curr = dispCurr();
-    const rate = state.settings.exchangeRate;
     const filters = {
       year: ui.historyPeriod === 'all' ? undefined : ui.selectedYear,
       month: ui.historyPeriod === 'month' ? ui.selectedMonth : undefined,
       type: ui.historyType,
+      currency: ui.historyCurrency,
       walletId: ui.historyWalletId,
       categoryId: ui.historyCategoryId,
       search: ui.historySearch
     };
 
     const txs = E.filterTransactions(state, filters);
-    let sumIncome = 0;
-    let sumExpense = 0;
+    let usdIncome = 0;
+    let usdExpense = 0;
+    let khrIncome = 0;
+    let khrExpense = 0;
     for (const tx of txs) {
-      if (tx.type === 'income') sumIncome += E.convertExact(tx.amount, tx.currency, curr, rate);
-      else if (tx.type === 'expense') sumExpense += E.convertExact(tx.amount, tx.currency, curr, rate);
+      const amt = Number(tx.amount) || 0;
+      const isKHR = E.normalizeCurrency(tx.currency) === 'KHR';
+      if (tx.type === 'income') {
+        if (isKHR) khrIncome += amt; else usdIncome += amt;
+      } else if (tx.type === 'expense') {
+        if (isKHR) khrExpense += amt; else usdExpense += amt;
+      }
     }
 
     const groups = {};
@@ -416,6 +457,14 @@
           `).join('')}
         </div>
 
+        <div class="pill-filters">
+          ${['all', 'USD', 'KHR'].map((cc) => `
+            <button class="filter-pill ${ui.historyCurrency === cc ? 'active' : ''}" data-action="hist-curr" data-val="${cc}" type="button">
+              ${cc === 'all' ? escapeHtml(t('allCurrencies')) : (cc === 'USD' ? 'USD ($)' : 'KHR (៛)')}
+            </button>
+          `).join('')}
+        </div>
+
         <div class="form-row-2">
           <select id="hist-wallet-filter" class="select">
             <option value="all">${escapeHtml(t('allWallets'))}</option>
@@ -430,15 +479,15 @@
         <div class="kpi-grid-3">
           <div class="stat-box">
             <div class="stat-label">${escapeHtml(t('income'))}</div>
-            <div class="stat-val text-income" style="font-size:0.88rem;">${escapeHtml(fmt(sumIncome, curr))}</div>
+            ${renderDualValStack(usdIncome, khrIncome, 'income')}
           </div>
           <div class="stat-box">
             <div class="stat-label">${escapeHtml(t('expense'))}</div>
-            <div class="stat-val text-expense" style="font-size:0.88rem;">${escapeHtml(fmt(sumExpense, curr))}</div>
+            ${renderDualValStack(usdExpense, khrExpense, 'expense')}
           </div>
           <div class="stat-box">
             <div class="stat-label">${txs.length} ${escapeHtml(t('transactionsCount'))}</div>
-            <div class="stat-val ${sumIncome - sumExpense >= 0 ? 'text-income' : 'text-expense'}" style="font-size:0.88rem;">${escapeHtml(fmt(sumIncome - sumExpense, curr))}</div>
+            ${renderDualValStack(usdIncome - usdExpense, khrIncome - khrExpense, 'signed')}
           </div>
         </div>
 
@@ -471,10 +520,11 @@
           <div class="budget-cat-name">
             <span>${escapeHtml(item.category.icon)}</span>
             <span>${escapeHtml(I.getCategoryLabel(item.category, lang()))}</span>
+            <span class="badge badge-neutral">${curr === 'USD' ? '$' : '៛'}</span>
           </div>
           <div style="display:flex;align-items:center;gap:6px;">
             <span class="badge ${badgeClass}">${hasLimit ? `${item.percent.toFixed(0)}%` : t('unset')}</span>
-            <button class="btn btn-secondary btn-sm" data-action="edit-cat-budget" data-scope="${scopeMode}" data-cat="${escapeHtml(item.categoryId)}" type="button">✏️</button>
+            <button class="btn btn-secondary btn-sm" data-action="edit-cat-budget" data-scope="${scopeMode}" data-cat="${escapeHtml(item.categoryId)}" data-curr="${curr}" type="button">✏️</button>
           </div>
         </div>
         <div class="progress-track">
@@ -488,8 +538,36 @@
     `;
   }
 
+  function renderCurrencyBudgetBlock(prog, cCode) {
+    const tag = cCode === 'USD' ? t('usdSection') : t('khrSection');
+    const hasSpend = prog.overallLimit > 0 || prog.spent > 0;
+    const hasIncome = prog.incomeGoal > 0;
+    if (!hasSpend && !hasIncome) return '';
+    return `
+      <div class="curr-split-block">
+        <div class="section-curr-head">
+          <span style="font-size:0.8rem;font-weight:700;color:var(--text-secondary);">${escapeHtml(tag)}</span>
+        </div>
+        ${renderProgressBlock(t('spendingLimit'), prog.spent, prog.overallLimit, prog.percent, prog.status, cCode)}
+        ${hasIncome ? `
+          <div class="progress-wrap">
+            <div class="progress-meta">
+              <span>${escapeHtml(t('incomeGoal'))}</span>
+              <span class="badge badge-primary">${prog.incomePercent.toFixed(0)}%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill fill-primary" style="width:${Math.min(100, prog.incomePercent)}%"></div>
+            </div>
+            <div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px;">
+              ${escapeHtml(fmt(prog.actualIncome, cCode))} / ${escapeHtml(fmt(prog.incomeGoal, cCode))}
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
   function renderBudgets() {
-    const curr = dispCurr();
     const segmented = `
       <div class="segmented">
         <button class="seg-btn ${ui.budgetMode === 'monthly' ? 'active' : ''}" data-action="budget-mode" data-val="monthly" type="button">${escapeHtml(t('monthlyBudget'))}</button>
@@ -498,107 +576,60 @@
       </div>
     `;
 
-    if (ui.budgetMode === 'monthly') {
-      const mBudget = E.getMonthlyBudgetProgress(state, ui.selectedYear, ui.selectedMonth, curr);
-      const catsHtml = mBudget.categories.length > 0
-        ? mBudget.categories.map((item) => renderBudgetCategoryCard(item, 'monthly', curr)).join('')
-        : `<div class="empty-state">${escapeHtml(t('noBudgetSet'))}</div>`;
+    if (ui.budgetMode === 'monthly' || ui.budgetMode === 'yearly') {
+      const isYearly = ui.budgetMode === 'yearly';
+      const dual = E.getDualBudgetProgress(state, ui.selectedYear, ui.selectedMonth, isYearly);
+      const usdBlock = renderCurrencyBudgetBlock(dual.USD, 'USD');
+      const khrBlock = renderCurrencyBudgetBlock(dual.KHR, 'KHR');
+      const overallHtml = (usdBlock || khrBlock)
+        ? `${usdBlock}${khrBlock}`
+        : `<div class="empty-state" style="padding:14px 8px;">${escapeHtml(t('noBudgetSet'))}</div>`;
+
+      const catCards = [
+        ...dual.USD.categories.map((item) => renderBudgetCategoryCard(item, ui.budgetMode, 'USD')),
+        ...dual.KHR.categories.map((item) => renderBudgetCategoryCard(item, ui.budgetMode, 'KHR'))
+      ];
+
+      const sourceBadge = isYearly
+        ? `<span class="badge badge-neutral" style="margin-top:4px;">${escapeHtml(dual.USD.source === 'derived' || dual.KHR.source === 'derived' ? t('derivedFromMonths') : (dual.USD.source === 'explicit' || dual.KHR.source === 'explicit' ? t('explicitYearly') : t('unset')))}</span>`
+        : '';
 
       return `
         ${segmented}
-        ${renderPeriodBar('month')}
+        ${renderPeriodBar(isYearly ? 'year' : 'month')}
 
         <section class="card">
           <div class="card-header">
-            <h2 class="card-title">🎯 ${escapeHtml(t('monthlyBudget'))}</h2>
-            <button class="btn btn-primary btn-sm" data-action="edit-overall-budget" data-scope="monthly" type="button">${escapeHtml(t('editOverallBudget'))}</button>
+            <div>
+              <h2 class="card-title">${isYearly ? '🗓️' : '🎯'} ${escapeHtml(isYearly ? `${t('yearlyBudget')} (${ui.selectedYear})` : t('monthlyBudget'))}</h2>
+              ${sourceBadge}
+            </div>
+            <button class="btn btn-primary btn-sm" data-action="edit-overall-budget" data-scope="${ui.budgetMode}" type="button">${escapeHtml(t('editOverallBudget'))}</button>
           </div>
-          ${renderProgressBlock(t('spendingLimit'), mBudget.spent, mBudget.overallLimit, mBudget.percent, mBudget.status, curr)}
-          ${mBudget.incomeGoal > 0
-            ? `<div class="progress-wrap">
-                <div class="progress-meta">
-                  <span>${escapeHtml(t('incomeGoal'))}</span>
-                  <span class="badge badge-primary">${mBudget.incomePercent.toFixed(0)}%</span>
-                </div>
-                <div class="progress-track">
-                  <div class="progress-fill fill-primary" style="width:${Math.min(100, mBudget.incomePercent)}%"></div>
-                </div>
-                <div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px;">
-                  ${escapeHtml(fmt(mBudget.actualIncome, curr))} / ${escapeHtml(fmt(mBudget.incomeGoal, curr))}
-                </div>
-              </div>`
-            : ''
-          }
-          <div class="action-chips" style="margin-top:12px;">
-            <button class="btn btn-secondary btn-sm" data-action="copy-prev-budget" type="button">📋 ${escapeHtml(t('copyPrevMonth'))}</button>
-            <button class="btn btn-secondary btn-sm" data-action="fill-all-months" type="button">🗓️ ${escapeHtml(t('fillAllMonths'))}</button>
-            <button class="btn btn-secondary btn-sm" data-action="apply-month-to-year" type="button">⚡ ${escapeHtml(t('applyToYear'))}</button>
-          </div>
+          ${overallHtml}
+          ${!isYearly ? `
+            <div class="action-chips" style="margin-top:12px;">
+              <button class="btn btn-secondary btn-sm" data-action="copy-prev-budget" type="button">📋 ${escapeHtml(t('copyPrevMonth'))}</button>
+              <button class="btn btn-secondary btn-sm" data-action="fill-all-months" type="button">🗓️ ${escapeHtml(t('fillAllMonths'))}</button>
+              <button class="btn btn-secondary btn-sm" data-action="apply-month-to-year" type="button">⚡ ${escapeHtml(t('applyToYear'))}</button>
+            </div>
+          ` : ''}
         </section>
 
         <section class="card">
           <div class="card-header">
             <h2 class="card-title">📂 ${escapeHtml(t('categoryBudgets'))}</h2>
-            <button class="btn btn-primary btn-sm" data-action="add-cat-budget" data-scope="monthly" type="button">＋ ${escapeHtml(t('addCategoryBudget'))}</button>
+            <button class="btn btn-primary btn-sm" data-action="add-cat-budget" data-scope="${ui.budgetMode}" type="button">＋ ${escapeHtml(t('addCategoryBudget'))}</button>
           </div>
           <div style="display:flex;flex-direction:column;gap:9px;">
-            ${catsHtml}
-          </div>
-        </section>
-      `;
-    }
-
-    if (ui.budgetMode === 'yearly') {
-      const yBudget = E.getYearlyBudgetProgress(state, ui.selectedYear, curr);
-      const sourceBadge = yBudget.source === 'derived' ? t('derivedFromMonths') : (yBudget.source === 'explicit' ? t('explicitYearly') : t('unset'));
-      const catsHtml = yBudget.categories.length > 0
-        ? yBudget.categories.map((item) => renderBudgetCategoryCard(item, 'yearly', curr)).join('')
-        : `<div class="empty-state">${escapeHtml(t('noBudgetSet'))}</div>`;
-
-      return `
-        ${segmented}
-        ${renderPeriodBar('year')}
-
-        <section class="card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">🗓️ ${escapeHtml(t('yearlyBudget'))} (${ui.selectedYear})</h2>
-              <span class="badge badge-neutral" style="margin-top:4px;">${escapeHtml(sourceBadge)}</span>
-            </div>
-            <button class="btn btn-primary btn-sm" data-action="edit-overall-budget" data-scope="yearly" type="button">${escapeHtml(t('editOverallBudget'))}</button>
-          </div>
-          ${renderProgressBlock(t('spendingLimit'), yBudget.spent, yBudget.overallLimit, yBudget.percent, yBudget.status, curr)}
-          ${yBudget.incomeGoal > 0
-            ? `<div class="progress-wrap">
-                <div class="progress-meta">
-                  <span>${escapeHtml(t('incomeGoal'))}</span>
-                  <span class="badge badge-primary">${yBudget.incomePercent.toFixed(0)}%</span>
-                </div>
-                <div class="progress-track">
-                  <div class="progress-fill fill-primary" style="width:${Math.min(100, yBudget.incomePercent)}%"></div>
-                </div>
-                <div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px;">
-                  ${escapeHtml(fmt(yBudget.actualIncome, curr))} / ${escapeHtml(fmt(yBudget.incomeGoal, curr))}
-                </div>
-              </div>`
-            : ''
-          }
-        </section>
-
-        <section class="card">
-          <div class="card-header">
-            <h2 class="card-title">📂 ${escapeHtml(t('categoryBudgets'))} (${ui.selectedYear})</h2>
-            <button class="btn btn-primary btn-sm" data-action="add-cat-budget" data-scope="yearly" type="button">＋ ${escapeHtml(t('addCategoryBudget'))}</button>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:9px;">
-            ${catsHtml}
+            ${catCards.length > 0 ? catCards.join('') : `<div class="empty-state">${escapeHtml(t('noBudgetSet'))}</div>`}
           </div>
         </section>
       `;
     }
 
     // Recurring tab inside Budgets
-    const proj = E.getRecurringProjections(state, curr);
+    const proj = E.getRecurringProjectionsDual(state);
     const pending = E.getPendingRecurringForMonth(state, ui.selectedYear, ui.selectedMonth);
     const recItemsHtml = state.recurring.length > 0
       ? state.recurring.map((r) => {
@@ -647,13 +678,13 @@
         <div class="kpi-grid-2">
           <div class="stat-box">
             <div class="stat-label">${escapeHtml(t('projectedMonthlyRecurring'))}</div>
-            <div class="stat-val text-income" style="font-size:0.86rem;">+${escapeHtml(fmt(proj.monthlyIncome, curr))}</div>
-            <div class="stat-val text-expense" style="font-size:0.86rem;">-${escapeHtml(fmt(proj.monthlyExpense, curr))}</div>
+            <div class="stat-val text-income" style="font-size:0.84rem;">+${escapeHtml(fmt(proj.USD.monthlyIncome, 'USD'))} · +${escapeHtml(fmt(proj.KHR.monthlyIncome, 'KHR'))}</div>
+            <div class="stat-val text-expense" style="font-size:0.84rem;">-${escapeHtml(fmt(proj.USD.monthlyExpense, 'USD'))} · -${escapeHtml(fmt(proj.KHR.monthlyExpense, 'KHR'))}</div>
           </div>
           <div class="stat-box">
             <div class="stat-label">${escapeHtml(t('projectedYearlyRecurring'))}</div>
-            <div class="stat-val text-income" style="font-size:0.86rem;">+${escapeHtml(fmt(proj.yearlyIncome, curr))}</div>
-            <div class="stat-val text-expense" style="font-size:0.86rem;">-${escapeHtml(fmt(proj.yearlyExpense, curr))}</div>
+            <div class="stat-val text-income" style="font-size:0.84rem;">+${escapeHtml(fmt(proj.USD.yearlyIncome, 'USD'))} · +${escapeHtml(fmt(proj.KHR.yearlyIncome, 'KHR'))}</div>
+            <div class="stat-val text-expense" style="font-size:0.84rem;">-${escapeHtml(fmt(proj.USD.yearlyExpense, 'USD'))} · -${escapeHtml(fmt(proj.KHR.yearlyExpense, 'KHR'))}</div>
           </div>
         </div>
         ${pending.length > 0 ? `
@@ -670,7 +701,7 @@
     `;
   }
 
-  function renderCategoryBreakdownCard(catMap, total, curr) {
+  function renderCategoryBreakdownForCurrency(catMap, total, curr) {
     const items = Object.keys(catMap)
       .map((catId) => {
         const cat = state.categories.find((c) => c.id === catId) || { id: catId, icon: '🧾', color: '#64748b', nameKm: catId, nameEn: catId };
@@ -684,7 +715,7 @@
       .filter((x) => x.amount > 0)
       .sort((a, b) => b.amount - a.amount);
 
-    const centerText = ui.reportCatType === 'income' ? t('income') : t('expense');
+    const centerText = `${curr === 'USD' ? '$' : '៛'} ${ui.reportCatType === 'income' ? t('income') : t('expense')}`;
     const donutSvg = C.renderCategoryDonut(items, total, curr, centerText);
     const legendHtml = items.length > 0
       ? items.map((item) => {
@@ -702,24 +733,41 @@
       : `<div style="color:var(--text-muted);font-size:0.82rem;">${escapeHtml(t('noTransactions'))}</div>`;
 
     return `
-      <section class="card">
-        <div class="card-header">
-          <h2 class="card-title">🍩 ${escapeHtml(t('categoryBreakdown'))}</h2>
-          <div class="pill-filters">
-            <button class="filter-pill ${ui.reportCatType === 'expense' ? 'active' : ''}" data-action="report-cat-type" data-val="expense" type="button">${escapeHtml(t('expense'))}</button>
-            <button class="filter-pill ${ui.reportCatType === 'income' ? 'active' : ''}" data-action="report-cat-type" data-val="income" type="button">${escapeHtml(t('income'))}</button>
-          </div>
+      <div class="curr-split-block">
+        <div class="section-curr-head">
+          <span class="badge badge-neutral">${escapeHtml(curr === 'USD' ? t('usdSection') : t('khrSection'))}</span>
+          <span style="font-weight:800;font-size:0.86rem;">${escapeHtml(fmt(total, curr))}</span>
         </div>
         <div class="donut-layout">
           <div class="donut-box">${donutSvg}</div>
           <div class="legend-list">${legendHtml}</div>
         </div>
+      </div>
+    `;
+  }
+
+  function renderDualCategoryBreakdownCard(usdData, khrData) {
+    const usdMap = ui.reportCatType === 'income' ? usdData.categoryTotals.income : usdData.categoryTotals.expense;
+    const usdTotal = ui.reportCatType === 'income' ? usdData.income : usdData.expense;
+    const khrMap = ui.reportCatType === 'income' ? khrData.categoryTotals.income : khrData.categoryTotals.expense;
+    const khrTotal = ui.reportCatType === 'income' ? khrData.income : khrData.expense;
+
+    return `
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">🍩 ${escapeHtml(t('categoryBreakdown'))} ($ &amp; ៛)</h2>
+          <div class="pill-filters">
+            <button class="filter-pill ${ui.reportCatType === 'expense' ? 'active' : ''}" data-action="report-cat-type" data-val="expense" type="button">${escapeHtml(t('expense'))}</button>
+            <button class="filter-pill ${ui.reportCatType === 'income' ? 'active' : ''}" data-action="report-cat-type" data-val="income" type="button">${escapeHtml(t('income'))}</button>
+          </div>
+        </div>
+        ${renderCategoryBreakdownForCurrency(usdMap, usdTotal, 'USD')}
+        ${renderCategoryBreakdownForCurrency(khrMap, khrTotal, 'KHR')}
       </section>
     `;
   }
 
   function renderReports() {
-    const curr = dispCurr();
     const seg = `
       <div class="segmented">
         <button class="seg-btn ${ui.reportMode === 'monthly' ? 'active' : ''}" data-action="report-mode" data-val="monthly" type="button">${escapeHtml(t('reportsMonthly'))}</button>
@@ -728,81 +776,109 @@
     `;
 
     if (ui.reportMode === 'monthly') {
-      const mSum = E.getMonthlySummary(state, ui.selectedYear, ui.selectedMonth, curr);
-      const catMap = ui.reportCatType === 'income' ? mSum.categoryTotals.income : mSum.categoryTotals.expense;
-      const catTotal = ui.reportCatType === 'income' ? mSum.income : mSum.expense;
+      const mSum = E.getMonthlySummary(state, ui.selectedYear, ui.selectedMonth, 'USD');
+      const usd = mSum.byCurrency.USD;
+      const khr = mSum.byCurrency.KHR;
 
       return `
         ${seg}
         ${renderPeriodBar('month')}
 
-        <section class="kpi-grid-2">
+        <section class="kpi-grid-3">
           <div class="stat-box">
             <div class="stat-label">${escapeHtml(t('monthlyIncome'))}</div>
-            <div class="stat-val text-income">${escapeHtml(fmt(mSum.income, curr))}</div>
+            ${renderDualValStack(usd.income, khr.income, 'income')}
           </div>
           <div class="stat-box">
             <div class="stat-label">${escapeHtml(t('monthlyExpense'))}</div>
-            <div class="stat-val text-expense">${escapeHtml(fmt(mSum.expense, curr))}</div>
+            ${renderDualValStack(usd.expense, khr.expense, 'expense')}
           </div>
           <div class="stat-box">
             <div class="stat-label">${escapeHtml(t('netBalance'))}</div>
-            <div class="stat-val ${mSum.net >= 0 ? 'text-income' : 'text-expense'}">${escapeHtml(fmt(mSum.net, curr))}</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">${escapeHtml(t('savingsRate'))}</div>
-            <div class="stat-val">${mSum.savingsRate}%</div>
+            ${renderDualValStack(usd.net, khr.net, 'signed')}
           </div>
         </section>
 
         <section class="card">
           <div class="card-header">
-            <h2 class="card-title">📉 ${escapeHtml(t('dailySpending'))}</h2>
+            <h2 class="card-title">📉 ${escapeHtml(t('dailySpending'))} ($ &amp; ៛)</h2>
           </div>
-          ${C.renderDailyBarChart(mSum.dailyTotals, curr, lang())}
+          <div class="curr-split-block">
+            <div class="section-curr-head">
+              <span class="badge badge-neutral">${escapeHtml(t('usdSection'))}</span>
+              <span class="text-expense" style="font-weight:700;font-size:0.82rem;">${escapeHtml(fmt(usd.expense, 'USD'))}</span>
+            </div>
+            ${C.renderDailyBarChart(usd.dailyTotals, 'USD', lang())}
+          </div>
+          <div class="curr-split-block">
+            <div class="section-curr-head">
+              <span class="badge badge-neutral">${escapeHtml(t('khrSection'))}</span>
+              <span class="text-expense" style="font-weight:700;font-size:0.82rem;">${escapeHtml(fmt(khr.expense, 'KHR'))}</span>
+            </div>
+            ${C.renderDailyBarChart(khr.dailyTotals, 'KHR', lang())}
+          </div>
         </section>
 
-        ${renderCategoryBreakdownCard(catMap, catTotal, curr)}
+        ${renderDualCategoryBreakdownCard(usd, khr)}
       `;
     }
 
-    // Yearly Analytics
-    const ySum = E.getYearlySummary(state, ui.selectedYear, curr);
-    const catMap = ui.reportCatType === 'income' ? ySum.categoryTotals.income : ySum.categoryTotals.expense;
-    const catTotal = ui.reportCatType === 'income' ? ySum.income : ySum.expense;
+    // Yearly Analytics showing BOTH USD ($) and KHR (៛) separately
+    const ySum = E.getYearlySummary(state, ui.selectedYear, 'USD');
+    const yUsd = ySum.byCurrency.USD;
+    const yKhr = ySum.byCurrency.KHR;
+    const usdMonths = ySum.months.map((m) => ({ month: m.month, income: m.byCurrency.USD.income, expense: m.byCurrency.USD.expense }));
+    const khrMonths = ySum.months.map((m) => ({ month: m.month, income: m.byCurrency.KHR.income, expense: m.byCurrency.KHR.expense }));
 
-    const tableRows = ySum.months.map((m) => `
-      <tr data-action="jump-month" data-month="${m.month}">
-        <td>${escapeHtml(I.getShortMonthLabel(lang(), m.month))}</td>
-        <td class="text-income">${escapeHtml(fmt(m.income, curr))}</td>
-        <td class="text-expense">${escapeHtml(fmt(m.expense, curr))}</td>
-        <td class="${m.net >= 0 ? 'text-income' : 'text-expense'}" style="font-weight:700;">${escapeHtml(fmt(m.net, curr))}</td>
-        <td>${m.savingsRate}%</td>
-      </tr>
-    `).join('');
+    const tableRows = ySum.months.map((m) => {
+      const mu = m.byCurrency.USD;
+      const mk = m.byCurrency.KHR;
+      return `
+        <tr data-action="jump-month" data-month="${m.month}">
+          <td>${escapeHtml(I.getShortMonthLabel(lang(), m.month))}</td>
+          <td>
+            <div class="text-income">${escapeHtml(fmt(mu.income, 'USD'))}</div>
+            <div class="text-income" style="font-size:0.7rem;">${escapeHtml(fmt(mk.income, 'KHR'))}</div>
+          </td>
+          <td>
+            <div class="text-expense">${escapeHtml(fmt(mu.expense, 'USD'))}</div>
+            <div class="text-expense" style="font-size:0.7rem;">${escapeHtml(fmt(mk.expense, 'KHR'))}</div>
+          </td>
+          <td style="font-weight:700;">
+            <div class="${mu.net >= 0 ? 'text-income' : 'text-expense'}">${escapeHtml(fmt(mu.net, 'USD'))}</div>
+            <div class="${mk.net >= 0 ? 'text-income' : 'text-expense'}" style="font-size:0.7rem;">${escapeHtml(fmt(mk.net, 'KHR'))}</div>
+          </td>
+        </tr>
+      `;
+    }).join('');
 
     return `
       ${seg}
       ${renderPeriodBar('year')}
 
-      <section class="kpi-grid-2">
+      <section class="kpi-grid-3">
         <div class="stat-box">
           <div class="stat-label">${escapeHtml(t('yearlyIncome'))}</div>
-          <div class="stat-val text-income">${escapeHtml(fmt(ySum.income, curr))}</div>
-          <div class="stat-sub">${escapeHtml(t('avgMonthlyIncome'))}: ${escapeHtml(fmt(ySum.avgMonthlyIncome, curr))}</div>
+          ${renderDualValStack(yUsd.income, yKhr.income, 'income')}
         </div>
         <div class="stat-box">
           <div class="stat-label">${escapeHtml(t('yearlyExpense'))}</div>
-          <div class="stat-val text-expense">${escapeHtml(fmt(ySum.expense, curr))}</div>
-          <div class="stat-sub">${escapeHtml(t('avgMonthlyExpense'))}: ${escapeHtml(fmt(ySum.avgMonthlyExpense, curr))}</div>
+          ${renderDualValStack(yUsd.expense, yKhr.expense, 'expense')}
         </div>
         <div class="stat-box">
-          <div class="stat-label">${escapeHtml(t('bestMonth'))}</div>
-          <div class="stat-val text-income" style="font-size:0.9rem;">${ySum.bestMonth ? `${escapeHtml(I.getShortMonthLabel(lang(), ySum.bestMonth.month))} (${escapeHtml(fmt(ySum.bestMonth.net, curr))})` : '—'}</div>
+          <div class="stat-label">${escapeHtml(t('netBalance'))}</div>
+          ${renderDualValStack(yUsd.net, yKhr.net, 'signed')}
+        </div>
+      </section>
+
+      <section class="kpi-grid-2">
+        <div class="stat-box">
+          <div class="stat-label">${escapeHtml(t('avgMonthlyIncome'))}</div>
+          ${renderDualValStack(yUsd.avgMonthlyIncome, yKhr.avgMonthlyIncome, 'income')}
         </div>
         <div class="stat-box">
-          <div class="stat-label">${escapeHtml(t('highestSpendMonth'))}</div>
-          <div class="stat-val text-expense" style="font-size:0.9rem;">${ySum.highestSpendMonth ? `${escapeHtml(I.getShortMonthLabel(lang(), ySum.highestSpendMonth.month))} (${escapeHtml(fmt(ySum.highestSpendMonth.expense, curr))})` : '—'}</div>
+          <div class="stat-label">${escapeHtml(t('avgMonthlyExpense'))}</div>
+          ${renderDualValStack(yUsd.avgMonthlyExpense, yKhr.avgMonthlyExpense, 'expense')}
         </div>
       </section>
 
@@ -814,10 +890,21 @@
           <span><i class="legend-dot" style="background:var(--income-color)"></i>${escapeHtml(t('income'))}</span>
           <span><i class="legend-dot" style="background:var(--expense-color)"></i>${escapeHtml(t('expense'))}</span>
         </div>
-        ${C.renderMonthlyBarChart(ySum.months, curr, lang(), { selectedMonth: ui.selectedMonth })}
+        <div class="curr-split-block">
+          <div class="section-curr-head">
+            <span class="badge badge-neutral">${escapeHtml(t('usdSection'))}</span>
+          </div>
+          ${C.renderMonthlyBarChart(usdMonths, 'USD', lang(), { selectedMonth: ui.selectedMonth })}
+        </div>
+        <div class="curr-split-block">
+          <div class="section-curr-head">
+            <span class="badge badge-neutral">${escapeHtml(t('khrSection'))}</span>
+          </div>
+          ${C.renderMonthlyBarChart(khrMonths, 'KHR', lang(), { selectedMonth: ui.selectedMonth })}
+        </div>
       </section>
 
-      ${renderCategoryBreakdownCard(catMap, catTotal, curr)}
+      ${renderDualCategoryBreakdownCard(yUsd, yKhr)}
 
       <section class="card">
         <div class="card-header">
@@ -831,7 +918,6 @@
                 <th>${escapeHtml(t('income'))}</th>
                 <th>${escapeHtml(t('expense'))}</th>
                 <th>${escapeHtml(t('netBalance'))}</th>
-                <th>%</th>
               </tr>
             </thead>
             <tbody>${tableRows}</tbody>
@@ -952,7 +1038,6 @@
               </select>
             </div>
           </div>
-          <div id="tx-conv-preview" style="font-size:0.78rem;color:var(--text-muted);margin-top:-6px;"></div>
 
           ${draftType === 'transfer' ? `
             <div class="form-row-2">
@@ -1011,31 +1096,27 @@
 
       const amountEl = document.getElementById('tx-amount');
       const currEl = document.getElementById('tx-currency');
-      const previewEl = document.getElementById('tx-conv-preview');
 
-      function updatePreview() {
+      function updateTransferPreview() {
+        if (draftType !== 'transfer') return;
         const val = Number(amountEl.value) || 0;
         const c = currEl.value;
-        const other = c === 'USD' ? 'KHR' : 'USD';
-        previewEl.textContent = val > 0 ? `≈ ${fmtConv(val, c, other)}` : '';
-        if (draftType === 'transfer') {
-          const toWId = document.getElementById('tx-to-wallet').value;
-          const toW = state.wallets.find((w) => w.id === toWId);
-          const toAmtEl = document.getElementById('tx-to-amount');
-          if (toW && toAmtEl && !toAmtEl.dataset.manual) {
-            toAmtEl.value = val > 0 ? E.convertAmount(val, c, toW.currency, state.settings.exchangeRate) : '';
-          }
+        const toWId = document.getElementById('tx-to-wallet').value;
+        const toW = state.wallets.find((w) => w.id === toWId);
+        const toAmtEl = document.getElementById('tx-to-amount');
+        if (toW && toAmtEl && !toAmtEl.dataset.manual) {
+          toAmtEl.value = val > 0 ? E.convertAmount(val, c, toW.currency, state.settings.exchangeRate) : '';
         }
       }
 
-      amountEl.addEventListener('input', updatePreview);
-      currEl.addEventListener('change', updatePreview);
+      amountEl.addEventListener('input', updateTransferPreview);
+      currEl.addEventListener('change', updateTransferPreview);
       walletSel.addEventListener('change', () => {
         if (!editing) {
           const w = state.wallets.find((item) => item.id === walletSel.value);
           if (w) {
             currEl.value = w.currency;
-            updatePreview();
+            updateTransferPreview();
           }
         }
       });
@@ -1045,11 +1126,11 @@
         toAmtEl.addEventListener('input', () => { toAmtEl.dataset.manual = '1'; });
         document.getElementById('tx-to-wallet').addEventListener('change', () => {
           delete toAmtEl.dataset.manual;
-          updatePreview();
+          updateTransferPreview();
         });
       }
 
-      updatePreview();
+      updateTransferPreview();
 
       document.querySelectorAll('[data-tx-type]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1158,7 +1239,15 @@
     const isYearly = scopeMode === 'yearly';
     const key = isYearly ? String(ui.selectedYear) : E.makeMonthKey(ui.selectedYear, ui.selectedMonth);
     const map = isYearly ? state.budgets.yearly : state.budgets.monthly;
-    const spec = map[key] || { overallLimit: null, incomeGoal: null, categories: {} };
+    const rawSpec = map[key] || {};
+
+    const getVal = (fieldDual, legacyField, curr) => {
+      if (Number(rawSpec[fieldDual]) > 0) return rawSpec[fieldDual];
+      if (rawSpec[legacyField] && E.normalizeCurrency(rawSpec[legacyField].currency) === curr && Number(rawSpec[legacyField].amount) > 0) {
+        return rawSpec[legacyField].amount;
+      }
+      return '';
+    };
 
     openModal(`
       <div class="modal-header">
@@ -1166,30 +1255,25 @@
         <button class="icon-btn" data-action="close-modal" type="button">✕</button>
       </div>
       <form id="overall-budget-form" class="form-stack">
+        <div style="font-size:0.78rem;color:var(--text-muted);">${escapeHtml(t('dualCurrencyHint'))}</div>
         <div class="form-row-2">
           <div class="form-group">
-            <label for="ob-spend">${escapeHtml(t('spendingLimit'))}</label>
-            <input id="ob-spend" class="input" type="number" step="any" min="0" value="${spec.overallLimit ? spec.overallLimit.amount : ''}" placeholder="0" />
+            <label for="ob-spend-usd">${escapeHtml(t('spendingLimitUSD'))}</label>
+            <input id="ob-spend-usd" class="input" type="number" step="any" min="0" value="${getVal('overallLimitUSD', 'overallLimit', 'USD')}" placeholder="0" />
           </div>
           <div class="form-group">
-            <label for="ob-spend-curr">${escapeHtml(t('currency'))}</label>
-            <select id="ob-spend-curr" class="select">
-              <option value="USD" ${(spec.overallLimit ? spec.overallLimit.currency : dispCurr()) === 'USD' ? 'selected' : ''}>USD ($)</option>
-              <option value="KHR" ${(spec.overallLimit ? spec.overallLimit.currency : dispCurr()) === 'KHR' ? 'selected' : ''}>KHR (៛)</option>
-            </select>
+            <label for="ob-spend-khr">${escapeHtml(t('spendingLimitKHR'))}</label>
+            <input id="ob-spend-khr" class="input" type="number" step="100" min="0" value="${getVal('overallLimitKHR', 'overallLimit', 'KHR')}" placeholder="0" />
           </div>
         </div>
         <div class="form-row-2">
           <div class="form-group">
-            <label for="ob-inc">${escapeHtml(t('incomeGoal'))}</label>
-            <input id="ob-inc" class="input" type="number" step="any" min="0" value="${spec.incomeGoal ? spec.incomeGoal.amount : ''}" placeholder="0" />
+            <label for="ob-inc-usd">${escapeHtml(t('incomeGoalUSD'))}</label>
+            <input id="ob-inc-usd" class="input" type="number" step="any" min="0" value="${getVal('incomeGoalUSD', 'incomeGoal', 'USD')}" placeholder="0" />
           </div>
           <div class="form-group">
-            <label for="ob-inc-curr">${escapeHtml(t('currency'))}</label>
-            <select id="ob-inc-curr" class="select">
-              <option value="USD" ${(spec.incomeGoal ? spec.incomeGoal.currency : dispCurr()) === 'USD' ? 'selected' : ''}>USD ($)</option>
-              <option value="KHR" ${(spec.incomeGoal ? spec.incomeGoal.currency : dispCurr()) === 'KHR' ? 'selected' : ''}>KHR (៛)</option>
-            </select>
+            <label for="ob-inc-khr">${escapeHtml(t('incomeGoalKHR'))}</label>
+            <input id="ob-inc-khr" class="input" type="number" step="100" min="0" value="${getVal('incomeGoalKHR', 'incomeGoal', 'KHR')}" placeholder="0" />
           </div>
         </div>
         <div class="modal-footer">
@@ -1201,14 +1285,18 @@
 
     document.getElementById('overall-budget-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      const spendVal = Number(document.getElementById('ob-spend').value) || 0;
-      const spendCurr = document.getElementById('ob-spend-curr').value;
-      const incVal = Number(document.getElementById('ob-inc').value) || 0;
-      const incCurr = document.getElementById('ob-inc-curr').value;
+      const spendUSD = Number(document.getElementById('ob-spend-usd').value) || 0;
+      const spendKHR = Number(document.getElementById('ob-spend-khr').value) || 0;
+      const incUSD = Number(document.getElementById('ob-inc-usd').value) || 0;
+      const incKHR = Number(document.getElementById('ob-inc-khr').value) || 0;
 
       if (!map[key]) map[key] = { categories: {} };
-      map[key].overallLimit = spendVal > 0 ? { amount: spendVal, currency: spendCurr } : null;
-      map[key].incomeGoal = incVal > 0 ? { amount: incVal, currency: incCurr } : null;
+      map[key].overallLimitUSD = spendUSD > 0 ? spendUSD : 0;
+      map[key].overallLimitKHR = spendKHR > 0 ? spendKHR : 0;
+      map[key].incomeGoalUSD = incUSD > 0 ? incUSD : 0;
+      map[key].incomeGoalKHR = incKHR > 0 ? incKHR : 0;
+      delete map[key].overallLimit;
+      delete map[key].incomeGoal;
 
       saveState();
       closeModal();
@@ -1217,14 +1305,24 @@
     });
   }
 
-  function openCategoryBudgetModal(scopeMode, preselectCatId) {
+  function openCategoryBudgetModal(scopeMode, preselectCatId, preselectCurr) {
     const isYearly = scopeMode === 'yearly';
     const key = isYearly ? String(ui.selectedYear) : E.makeMonthKey(ui.selectedYear, ui.selectedMonth);
     const map = isYearly ? state.budgets.yearly : state.budgets.monthly;
     const spec = map[key] || { categories: {} };
     const expenseCats = state.categories.filter((c) => c.type === 'expense');
     const selectedId = preselectCatId || (expenseCats[0] && expenseCats[0].id);
-    const currentLimit = spec.categories && spec.categories[selectedId];
+    const selectedCurr = preselectCurr || 'KHR';
+
+    function findCatLimit(catId, curr) {
+      const cats = spec.categories || {};
+      const compositeKey = `${catId}::${curr}`;
+      if (cats[compositeKey] && Number(cats[compositeKey].amount) > 0) return cats[compositeKey];
+      if (cats[catId] && E.normalizeCurrency(cats[catId].currency) === curr && Number(cats[catId].amount) > 0) return cats[catId];
+      return null;
+    }
+
+    const currentLimit = findCatLimit(selectedId, selectedCurr);
 
     openModal(`
       <div class="modal-header">
@@ -1246,8 +1344,8 @@
           <div class="form-group">
             <label for="cb-curr">${escapeHtml(t('currency'))}</label>
             <select id="cb-curr" class="select">
-              <option value="USD" ${(currentLimit ? currentLimit.currency : dispCurr()) === 'USD' ? 'selected' : ''}>USD ($)</option>
-              <option value="KHR" ${(currentLimit ? currentLimit.currency : dispCurr()) === 'KHR' ? 'selected' : ''}>KHR (៛)</option>
+              <option value="USD" ${selectedCurr === 'USD' ? 'selected' : ''}>USD ($)</option>
+              <option value="KHR" ${selectedCurr === 'KHR' ? 'selected' : ''}>KHR (៛)</option>
             </select>
           </div>
         </div>
@@ -1260,17 +1358,22 @@
     `);
 
     const catSel = document.getElementById('cb-cat');
-    catSel.addEventListener('change', () => {
-      const existing = spec.categories && spec.categories[catSel.value];
+    const currSel = document.getElementById('cb-curr');
+    function refreshExisting() {
+      const existing = findCatLimit(catSel.value, currSel.value);
       document.getElementById('cb-amount').value = existing ? existing.amount : '';
-      document.getElementById('cb-curr').value = existing ? existing.currency : dispCurr();
-    });
+    }
+    catSel.addEventListener('change', refreshExisting);
+    currSel.addEventListener('change', refreshExisting);
 
     const delBtn = document.getElementById('btn-remove-cb');
     if (delBtn) {
       delBtn.addEventListener('click', () => {
         if (map[key] && map[key].categories) {
-          delete map[key].categories[catSel.value];
+          delete map[key].categories[`${catSel.value}::${currSel.value}`];
+          if (map[key].categories[catSel.value] && E.normalizeCurrency(map[key].categories[catSel.value].currency) === currSel.value) {
+            delete map[key].categories[catSel.value];
+          }
         }
         saveState();
         closeModal();
@@ -1282,14 +1385,18 @@
     document.getElementById('cat-budget-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const amt = Number(document.getElementById('cb-amount').value) || 0;
-      const c = document.getElementById('cb-curr').value;
+      const c = currSel.value;
       const cid = catSel.value;
+      const compKey = `${cid}::${c}`;
       if (!map[key]) map[key] = { categories: {} };
       if (!map[key].categories) map[key].categories = {};
-      if (amt > 0) {
-        map[key].categories[cid] = { amount: amt, currency: c };
-      } else {
+      if (map[key].categories[cid] && E.normalizeCurrency(map[key].categories[cid].currency) === c) {
         delete map[key].categories[cid];
+      }
+      if (amt > 0) {
+        map[key].categories[compKey] = { amount: amt, currency: c };
+      } else {
+        delete map[key].categories[compKey];
       }
       saveState();
       closeModal();
@@ -1330,8 +1437,8 @@
             <div class="form-group">
               <label for="rec-curr">${escapeHtml(t('currency'))}</label>
               <select id="rec-curr" class="select">
-                <option value="USD" ${(editing ? editing.currency : dispCurr()) === 'USD' ? 'selected' : ''}>USD ($)</option>
-                <option value="KHR" ${(editing ? editing.currency : dispCurr()) === 'KHR' ? 'selected' : ''}>KHR (៛)</option>
+                <option value="USD" ${(editing ? editing.currency : 'USD') === 'USD' ? 'selected' : ''}>USD ($)</option>
+                <option value="KHR" ${(editing ? editing.currency : 'USD') === 'KHR' ? 'selected' : ''}>KHR (៛)</option>
               </select>
             </div>
           </div>
@@ -1553,7 +1660,6 @@
               </div>
               <div style="text-align:right;">
                 <div style="font-weight:800;">${escapeHtml(fmt(entry.balance, entry.wallet.currency))}</div>
-                ${entry.wallet.currency !== dispCurr() ? `<div style="font-size:0.72rem;color:var(--text-muted);">≈ ${escapeHtml(fmt(entry.convertedBalance, dispCurr()))}</div>` : ''}
               </div>
             </div>
             <div style="display:flex;justify-content:flex-end;">
@@ -1615,14 +1721,6 @@
         </div>
 
         <div class="setting-row">
-          <span style="font-weight:700;font-size:0.86rem;">💱 ${escapeHtml(t('displayCurrency'))}</span>
-          <div class="pill-filters">
-            <button class="filter-pill ${dispCurr() === 'USD' ? 'active' : ''}" data-set-curr="USD" type="button">USD ($)</button>
-            <button class="filter-pill ${dispCurr() === 'KHR' ? 'active' : ''}" data-set-curr="KHR" type="button">KHR (៛)</button>
-          </div>
-        </div>
-
-        <div class="setting-row">
           <span style="font-weight:700;font-size:0.86rem;">🌗 ${escapeHtml(t('theme'))}</span>
           <div class="pill-filters">
             <button class="filter-pill ${state.settings.theme === 'light' ? 'active' : ''}" data-set-theme="light" type="button">${escapeHtml(t('lightMode'))}</button>
@@ -1670,15 +1768,6 @@
     document.querySelectorAll('[data-set-lang]').forEach((b) => {
       b.addEventListener('click', () => {
         state.settings.language = b.getAttribute('data-set-lang');
-        saveState();
-        render();
-        openSettingsModal();
-      });
-    });
-
-    document.querySelectorAll('[data-set-curr]').forEach((b) => {
-      b.addEventListener('click', () => {
-        state.settings.displayCurrency = b.getAttribute('data-set-curr');
         saveState();
         render();
         openSettingsModal();
@@ -1777,8 +1866,8 @@
     document.getElementById('btn-open-wallets').addEventListener('click', () => openWalletsModal(null));
     document.getElementById('btn-open-settings').addEventListener('click', openSettingsModal);
 
-    document.getElementById('btn-toggle-currency').addEventListener('click', () => {
-      state.settings.displayCurrency = altCurr();
+    document.getElementById('btn-toggle-theme').addEventListener('click', () => {
+      state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
       saveState();
       render();
     });
@@ -1845,12 +1934,13 @@
         if (act === 'edit-tx') return openTransactionModal(target.getAttribute('data-id'));
         if (act === 'hist-period') { ui.historyPeriod = target.getAttribute('data-val'); return render(); }
         if (act === 'hist-type') { ui.historyType = target.getAttribute('data-val'); return render(); }
+        if (act === 'hist-curr') { ui.historyCurrency = target.getAttribute('data-val'); return render(); }
         if (act === 'budget-mode') { ui.budgetMode = target.getAttribute('data-val'); return render(); }
         if (act === 'report-mode') { ui.reportMode = target.getAttribute('data-val'); return render(); }
         if (act === 'report-cat-type') { ui.reportCatType = target.getAttribute('data-val'); return render(); }
         if (act === 'edit-overall-budget') return openOverallBudgetModal(target.getAttribute('data-scope'));
-        if (act === 'add-cat-budget') return openCategoryBudgetModal(target.getAttribute('data-scope'), null);
-        if (act === 'edit-cat-budget') return openCategoryBudgetModal(target.getAttribute('data-scope'), target.getAttribute('data-cat'));
+        if (act === 'add-cat-budget') return openCategoryBudgetModal(target.getAttribute('data-scope'), null, 'KHR');
+        if (act === 'edit-cat-budget') return openCategoryBudgetModal(target.getAttribute('data-scope'), target.getAttribute('data-cat'), target.getAttribute('data-curr'));
         if (act === 'add-recurring') return openRecurringModal(null);
         if (act === 'edit-recurring') return openRecurringModal(target.getAttribute('data-id'));
         if (act === 'toggle-recurring') {
@@ -1885,20 +1975,25 @@
           return;
         }
         if (act === 'apply-month-to-year') {
-          const mBudget = E.getMonthlyBudgetProgress(state, ui.selectedYear, ui.selectedMonth, dispCurr());
-          const hasAnyBudget = mBudget.overallLimit > 0 || mBudget.incomeGoal > 0 || mBudget.categories.some((c) => c.limit > 0);
-          if (!hasAnyBudget) {
+          const dual = E.getDualBudgetProgress(state, ui.selectedYear, ui.selectedMonth, false);
+          const hasAny = dual.USD.overallLimit > 0 || dual.KHR.overallLimit > 0 || dual.USD.incomeGoal > 0 || dual.KHR.incomeGoal > 0 || dual.USD.categories.length > 0 || dual.KHR.categories.length > 0;
+          if (!hasAny) {
             showToast(t('toastNoMonthBudget'));
             return;
           }
           const yKey = String(ui.selectedYear);
           const cats = {};
-          for (const c of mBudget.categories) {
-            if (c.limit > 0) cats[c.categoryId] = { amount: E.roundCurrency(c.limit * 12, dispCurr()), currency: dispCurr() };
+          for (const c of dual.USD.categories) {
+            if (c.limit > 0) cats[`${c.categoryId}::USD`] = { amount: E.roundCurrency(c.limit * 12, 'USD'), currency: 'USD' };
+          }
+          for (const c of dual.KHR.categories) {
+            if (c.limit > 0) cats[`${c.categoryId}::KHR`] = { amount: E.roundCurrency(c.limit * 12, 'KHR'), currency: 'KHR' };
           }
           state.budgets.yearly[yKey] = {
-            overallLimit: mBudget.overallLimit > 0 ? { amount: E.roundCurrency(mBudget.overallLimit * 12, dispCurr()), currency: dispCurr() } : null,
-            incomeGoal: mBudget.incomeGoal > 0 ? { amount: E.roundCurrency(mBudget.incomeGoal * 12, dispCurr()), currency: dispCurr() } : null,
+            overallLimitUSD: dual.USD.overallLimit > 0 ? E.roundCurrency(dual.USD.overallLimit * 12, 'USD') : 0,
+            overallLimitKHR: dual.KHR.overallLimit > 0 ? E.roundCurrency(dual.KHR.overallLimit * 12, 'KHR') : 0,
+            incomeGoalUSD: dual.USD.incomeGoal > 0 ? E.roundCurrency(dual.USD.incomeGoal * 12, 'USD') : 0,
+            incomeGoalKHR: dual.KHR.incomeGoal > 0 ? E.roundCurrency(dual.KHR.incomeGoal * 12, 'KHR') : 0,
             categories: cats
           };
           saveState();
@@ -1912,6 +2007,7 @@
             year: ui.historyPeriod === 'all' ? undefined : ui.selectedYear,
             month: ui.historyPeriod === 'month' ? ui.selectedMonth : undefined,
             type: ui.historyType,
+            currency: ui.historyCurrency,
             walletId: ui.historyWalletId,
             categoryId: ui.historyCategoryId,
             search: ui.historySearch

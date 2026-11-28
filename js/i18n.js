@@ -157,7 +157,17 @@
       active: 'សកម្ម',
       paused: 'ផ្អាក',
       noRecurring: 'មិនទាន់មានចំណូល ឬចំណាយទៀងទាត់ទេ',
-      dailySpending: 'ចំណាយប្រចាំថ្ងៃក្នុងខែ'
+      dailySpending: 'ចំណាយប្រចាំថ្ងៃក្នុងខែ',
+      usdBalance: 'ប្រាក់ដុល្លារ ($)',
+      khrBalance: 'ប្រាក់រៀល (៛)',
+      usdSection: 'ប្រាក់ដុល្លារ (USD $)',
+      khrSection: 'ប្រាក់រៀល (KHR ៛)',
+      allCurrencies: 'គ្រប់រូបិយប័ណ្ណ',
+      spendingLimitUSD: 'ដែនកំណត់ចំណាយ ($)',
+      spendingLimitKHR: 'ដែនកំណត់ចំណាយ (៛)',
+      incomeGoalUSD: 'គោលដៅចំណូល ($)',
+      incomeGoalKHR: 'គោលដៅចំណូល (៛)',
+      dualCurrencyHint: 'ញែកប្រាក់ដុល្លារ ($) និងប្រាក់រៀល (៛) ដាច់ពីគ្នា'
     },
     en: {
       appName: 'My Wallet',
@@ -299,7 +309,17 @@
       active: 'Active',
       paused: 'Paused',
       noRecurring: 'No recurring income or expenses yet',
-      dailySpending: 'Daily Spending This Month'
+      dailySpending: 'Daily Spending This Month',
+      usdBalance: 'US Dollar ($)',
+      khrBalance: 'Khmer Riel (៛)',
+      usdSection: 'US Dollar (USD $)',
+      khrSection: 'Khmer Riel (KHR ៛)',
+      allCurrencies: 'All Currencies',
+      spendingLimitUSD: 'Spending Limit (USD $)',
+      spendingLimitKHR: 'Spending Limit (KHR ៛)',
+      incomeGoalUSD: 'Income Goal (USD $)',
+      incomeGoalKHR: 'Income Goal (KHR ៛)',
+      dualCurrencyHint: 'USD ($) and KHR (៛) are tracked separately'
     }
   };
 

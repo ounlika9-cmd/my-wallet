@@ -386,6 +386,56 @@
     return roundCurrency(total, curr);
   }
 
+  function getSeparateNetBalances(state) {
+    const balances = getWalletBalances(state);
+    let usd = 0;
+    let khr = 0;
+    for (const entry of balances) {
+      if (entry.wallet.currency === 'KHR') khr += entry.balance;
+      else usd += entry.balance;
+    }
+    return {
+      USD: roundCurrency(usd, 'USD'),
+      KHR: roundCurrency(khr, 'KHR')
+    };
+  }
+
+  function createEmptyCurrencyBucket(totalDays) {
+    return {
+      income: 0,
+      expense: 0,
+      categoryTotals: { income: {}, expense: {} },
+      dailyTotals: Array.from({ length: totalDays }, (_, idx) => ({
+        day: idx + 1,
+        income: 0,
+        expense: 0
+      }))
+    };
+  }
+
+  function finalizeCurrencyBucket(bucket, curr) {
+    const rIncome = roundCurrency(bucket.income, curr);
+    const rExpense = roundCurrency(bucket.expense, curr);
+    const net = roundCurrency(bucket.income - bucket.expense, curr);
+    const savingsRate = bucket.income > 0 ? Math.round(((bucket.income - bucket.expense) / bucket.income) * 1000) / 10 : 0;
+    return {
+      currency: curr,
+      income: rIncome,
+      expense: rExpense,
+      net,
+      savingsRate,
+      categoryTotals: {
+        income: roundCategoryMap(bucket.categoryTotals.income, curr),
+        expense: roundCategoryMap(bucket.categoryTotals.expense, curr)
+      },
+      dailyTotals: bucket.dailyTotals.map((d) => ({
+        day: d.day,
+        income: roundCurrency(d.income, curr),
+        expense: roundCurrency(d.expense, curr)
+      }))
+    };
+  }
+
   function getMonthlySummary(state, year, month, targetCurrency) {
     const curr = normalizeCurrency(targetCurrency || state.settings.displayCurrency);
     const rate = sanitizeExchangeRate(state.settings.exchangeRate);
@@ -400,23 +450,38 @@
       income: 0,
       expense: 0
     }));
+    const nativeBuckets = {
+      USD: createEmptyCurrencyBucket(totalDays),
+      KHR: createEmptyCurrencyBucket(totalDays)
+    };
 
     for (const tx of (state.transactions || [])) {
       const parts = parseDateParts(tx.date);
       if (!parts || parts.year !== year || parts.month !== month) continue;
       if (tx.type !== 'income' && tx.type !== 'expense') continue;
 
-      const converted = convertExact(tx.amount, tx.currency, curr, rate);
+      const txCurr = normalizeCurrency(tx.currency);
+      const rawAmt = Number(tx.amount) || 0;
+      const converted = convertExact(rawAmt, txCurr, curr, rate);
+      const bucket = nativeBuckets[txCurr];
       txCount += 1;
 
       if (tx.type === 'income') {
         income += converted;
         categoryTotals.income[tx.categoryId] = (categoryTotals.income[tx.categoryId] || 0) + converted;
         if (dailyTotals[parts.day - 1]) dailyTotals[parts.day - 1].income += converted;
+
+        bucket.income += rawAmt;
+        bucket.categoryTotals.income[tx.categoryId] = (bucket.categoryTotals.income[tx.categoryId] || 0) + rawAmt;
+        if (bucket.dailyTotals[parts.day - 1]) bucket.dailyTotals[parts.day - 1].income += rawAmt;
       } else {
         expense += converted;
         categoryTotals.expense[tx.categoryId] = (categoryTotals.expense[tx.categoryId] || 0) + converted;
         if (dailyTotals[parts.day - 1]) dailyTotals[parts.day - 1].expense += converted;
+
+        bucket.expense += rawAmt;
+        bucket.categoryTotals.expense[tx.categoryId] = (bucket.categoryTotals.expense[tx.categoryId] || 0) + rawAmt;
+        if (bucket.dailyTotals[parts.day - 1]) bucket.dailyTotals[parts.day - 1].expense += rawAmt;
       }
     }
 
@@ -442,7 +507,11 @@
         day: d.day,
         income: roundCurrency(d.income, curr),
         expense: roundCurrency(d.expense, curr)
-      }))
+      })),
+      byCurrency: {
+        USD: finalizeCurrencyBucket(nativeBuckets.USD, 'USD'),
+        KHR: finalizeCurrencyBucket(nativeBuckets.KHR, 'KHR')
+      }
     };
   }
 
@@ -461,6 +530,10 @@
     let totalExpense = 0;
     let totalTx = 0;
     const categoryTotals = { income: {}, expense: {} };
+    const dual = {
+      USD: { income: 0, expense: 0, categoryTotals: { income: {}, expense: {} }, activeMonths: 0 },
+      KHR: { income: 0, expense: 0, categoryTotals: { income: {}, expense: {} }, activeMonths: 0 }
+    };
 
     let bestMonth = null;
     let highestSpendMonth = null;
@@ -485,6 +558,19 @@
       for (const catId of Object.keys(mSum.categoryTotals.expense)) {
         categoryTotals.expense[catId] = (categoryTotals.expense[catId] || 0) + mSum.categoryTotals.expense[catId];
       }
+
+      for (const cCode of ['USD', 'KHR']) {
+        const mb = mSum.byCurrency[cCode];
+        dual[cCode].income += mb.income;
+        dual[cCode].expense += mb.expense;
+        if (mb.income > 0 || mb.expense > 0) dual[cCode].activeMonths += 1;
+        for (const catId of Object.keys(mb.categoryTotals.income)) {
+          dual[cCode].categoryTotals.income[catId] = (dual[cCode].categoryTotals.income[catId] || 0) + mb.categoryTotals.income[catId];
+        }
+        for (const catId of Object.keys(mb.categoryTotals.expense)) {
+          dual[cCode].categoryTotals.expense[catId] = (dual[cCode].categoryTotals.expense[catId] || 0) + mb.categoryTotals.expense[catId];
+        }
+      }
     }
 
     const rIncome = roundCurrency(totalIncome, curr);
@@ -492,6 +578,28 @@
     const net = roundCurrency(totalIncome - totalExpense, curr);
     const savingsRate = totalIncome > 0 ? Math.round(((totalIncome - totalExpense) / totalIncome) * 1000) / 10 : 0;
     const divisor = activeMonthsCount || 12;
+
+    const finalizeYearCurr = (cCode) => {
+      const b = dual[cCode];
+      const inc = roundCurrency(b.income, cCode);
+      const exp = roundCurrency(b.expense, cCode);
+      const cNet = roundCurrency(b.income - b.expense, cCode);
+      const ratePct = b.income > 0 ? Math.round(((b.income - b.expense) / b.income) * 1000) / 10 : 0;
+      const div = b.activeMonths || 12;
+      return {
+        currency: cCode,
+        income: inc,
+        expense: exp,
+        net: cNet,
+        savingsRate: ratePct,
+        avgMonthlyIncome: roundCurrency(b.income / div, cCode),
+        avgMonthlyExpense: roundCurrency(b.expense / div, cCode),
+        categoryTotals: {
+          income: roundCategoryMap(b.categoryTotals.income, cCode),
+          expense: roundCategoryMap(b.categoryTotals.expense, cCode)
+        }
+      };
+    };
 
     return {
       year,
@@ -510,6 +618,10 @@
       categoryTotals: {
         income: roundCategoryMap(categoryTotals.income, curr),
         expense: roundCategoryMap(categoryTotals.expense, curr)
+      },
+      byCurrency: {
+        USD: finalizeYearCurr('USD'),
+        KHR: finalizeYearCurr('KHR')
       }
     };
   }
@@ -665,6 +777,113 @@
     );
   }
 
+  function extractNativeSpecForCurrency(rawSpec, cCode) {
+    const spec = rawSpec || {};
+    let overallLimit = 0;
+    if (cCode === 'USD' && Number(spec.overallLimitUSD) > 0) overallLimit = Number(spec.overallLimitUSD);
+    else if (cCode === 'KHR' && Number(spec.overallLimitKHR) > 0) overallLimit = Number(spec.overallLimitKHR);
+    else if (spec.overallLimit && normalizeCurrency(spec.overallLimit.currency) === cCode && Number(spec.overallLimit.amount) > 0) {
+      overallLimit = Number(spec.overallLimit.amount);
+    }
+
+    let incomeGoal = 0;
+    if (cCode === 'USD' && Number(spec.incomeGoalUSD) > 0) incomeGoal = Number(spec.incomeGoalUSD);
+    else if (cCode === 'KHR' && Number(spec.incomeGoalKHR) > 0) incomeGoal = Number(spec.incomeGoalKHR);
+    else if (spec.incomeGoal && normalizeCurrency(spec.incomeGoal.currency) === cCode && Number(spec.incomeGoal.amount) > 0) {
+      incomeGoal = Number(spec.incomeGoal.amount);
+    }
+
+    const categories = {};
+    const catMap = spec.categories || {};
+    for (const rawKey of Object.keys(catMap)) {
+      const item = catMap[rawKey];
+      if (!item || !(Number(item.amount) > 0)) continue;
+      if (rawKey.includes('::')) {
+        const [catId, keyCurr] = rawKey.split('::');
+        if (normalizeCurrency(keyCurr) === cCode) {
+          categories[catId] = { amount: Number(item.amount), currency: cCode };
+        }
+      } else if (normalizeCurrency(item.currency) === cCode) {
+        categories[rawKey] = { amount: Number(item.amount), currency: cCode };
+      }
+    }
+
+    return {
+      overallLimit: overallLimit > 0 ? { amount: overallLimit, currency: cCode } : null,
+      incomeGoal: incomeGoal > 0 ? { amount: incomeGoal, currency: cCode } : null,
+      categories
+    };
+  }
+
+  function getDualBudgetProgress(state, year, month, isYearly) {
+    const summary = isYearly
+      ? getYearlySummary(state, year, 'USD')
+      : getMonthlySummary(state, year, month, 'USD');
+
+    const result = {};
+    for (const cCode of ['USD', 'KHR']) {
+      let specForCurr = null;
+      let sourceMeta = 'explicit';
+
+      if (isYearly) {
+        const ySpec = (state.budgets && state.budgets.yearly && state.budgets.yearly[String(year)]) || null;
+        const explicitCurr = extractNativeSpecForCurrency(ySpec, cCode);
+        const hasExplicit = Boolean(explicitCurr.overallLimit || explicitCurr.incomeGoal || Object.keys(explicitCurr.categories).length > 0);
+        if (hasExplicit) {
+          specForCurr = explicitCurr;
+        } else {
+          // Derive strictly from monthly budgets in this same currency
+          const agg = { overallLimit: null, incomeGoal: null, categories: {} };
+          let sumOverall = 0;
+          let sumIncome = 0;
+          let hasAny = false;
+          const monthlyMap = (state.budgets && state.budgets.monthly) || {};
+          for (let m = 1; m <= 12; m++) {
+            const mRaw = monthlyMap[makeMonthKey(year, m)];
+            if (!mRaw) continue;
+            const mSpec = extractNativeSpecForCurrency(mRaw, cCode);
+            let mCatSum = 0;
+            for (const cid of Object.keys(mSpec.categories)) {
+              hasAny = true;
+              const v = mSpec.categories[cid].amount;
+              mCatSum += v;
+              if (!agg.categories[cid]) agg.categories[cid] = { amount: 0, currency: cCode };
+              agg.categories[cid].amount += v;
+            }
+            if (mSpec.overallLimit) {
+              hasAny = true;
+              sumOverall += mSpec.overallLimit.amount;
+            } else if (mCatSum > 0) {
+              sumOverall += mCatSum;
+            }
+            if (mSpec.incomeGoal) {
+              hasAny = true;
+              sumIncome += mSpec.incomeGoal.amount;
+            }
+          }
+          if (sumOverall > 0) agg.overallLimit = { amount: sumOverall, currency: cCode };
+          if (sumIncome > 0) agg.incomeGoal = { amount: sumIncome, currency: cCode };
+          specForCurr = agg;
+          sourceMeta = hasAny ? 'derived' : 'unset';
+        }
+      } else {
+        const mSpec = (state.budgets && state.budgets.monthly && state.budgets.monthly[makeMonthKey(year, month)]) || {};
+        specForCurr = extractNativeSpecForCurrency(mSpec, cCode);
+      }
+
+      result[cCode] = buildBudgetProgress(
+        summary.byCurrency[cCode],
+        specForCurr,
+        state.categories,
+        cCode,
+        state.settings.exchangeRate,
+        sourceMeta
+      );
+    }
+
+    return result;
+  }
+
   function getPendingRecurringForMonth(state, year, month) {
     const mKey = makeMonthKey(year, month);
     const yKey = String(year);
@@ -744,6 +963,45 @@
     };
   }
 
+  function getRecurringProjectionsDual(state) {
+    const out = {
+      USD: { monthlyIncome: 0, monthlyExpense: 0, yearlyIncome: 0, yearlyExpense: 0 },
+      KHR: { monthlyIncome: 0, monthlyExpense: 0, yearlyIncome: 0, yearlyExpense: 0 }
+    };
+    for (const rec of (state.recurring || [])) {
+      if (!rec.active) continue;
+      const cCode = normalizeCurrency(rec.currency);
+      const amt = Number(rec.amount) || 0;
+      const target = out[cCode];
+      if (rec.frequency === 'yearly') {
+        if (rec.type === 'income') target.yearlyIncome += amt;
+        else target.yearlyExpense += amt;
+      } else {
+        if (rec.type === 'income') {
+          target.monthlyIncome += amt;
+          target.yearlyIncome += amt * 12;
+        } else {
+          target.monthlyExpense += amt;
+          target.yearlyExpense += amt * 12;
+        }
+      }
+    }
+    return {
+      USD: {
+        monthlyIncome: roundCurrency(out.USD.monthlyIncome, 'USD'),
+        monthlyExpense: roundCurrency(out.USD.monthlyExpense, 'USD'),
+        yearlyIncome: roundCurrency(out.USD.yearlyIncome, 'USD'),
+        yearlyExpense: roundCurrency(out.USD.yearlyExpense, 'USD')
+      },
+      KHR: {
+        monthlyIncome: roundCurrency(out.KHR.monthlyIncome, 'KHR'),
+        monthlyExpense: roundCurrency(out.KHR.monthlyExpense, 'KHR'),
+        yearlyIncome: roundCurrency(out.KHR.yearlyIncome, 'KHR'),
+        yearlyExpense: roundCurrency(out.KHR.yearlyExpense, 'KHR')
+      }
+    };
+  }
+
   function copyPreviousMonthBudget(state, year, month) {
     let prevYear = year;
     let prevMonth = month - 1;
@@ -781,6 +1039,7 @@
       if (f.year && parts.year !== Number(f.year)) return false;
       if (f.month && parts.month !== Number(f.month)) return false;
       if (f.type && f.type !== 'all' && tx.type !== f.type) return false;
+      if (f.currency && f.currency !== 'all' && normalizeCurrency(tx.currency) !== f.currency) return false;
       if (f.walletId && f.walletId !== 'all') {
         if (tx.walletId !== f.walletId && tx.toWalletId !== f.walletId) return false;
       }
@@ -958,13 +1217,16 @@
     createDemoState,
     getWalletBalances,
     getTotalNetBalance,
+    getSeparateNetBalances,
     getMonthlySummary,
     getYearlySummary,
     getMonthlyBudgetProgress,
     getYearlyBudgetProgress,
+    getDualBudgetProgress,
     getPendingRecurringForMonth,
     applyRecurringToMonth,
     getRecurringProjections,
+    getRecurringProjectionsDual,
     copyPreviousMonthBudget,
     applyMonthlyBudgetToAllMonths,
     filterTransactions,

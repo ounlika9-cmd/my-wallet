@@ -159,6 +159,37 @@
         assertOk(barSvg.includes('<svg') && barSvg.includes('<rect'), 'Monthly SVG bars');
       });
 
+      runTest('Separated USD and KHR balances, summaries, and dual budgets', () => {
+        const state = Engine.createEmptyState({ exchangeRate: 4000 });
+        state.wallets = [
+          { id: 'w_khr', name: 'Cash', type: 'cash', currency: 'KHR', initialBalance: 0 },
+          { id: 'w_usd', name: 'ABA', type: 'bank', currency: 'USD', initialBalance: 100 }
+        ];
+        state.transactions = [
+          { id: 'tx1', type: 'income', amount: 20000, currency: 'KHR', walletId: 'w_khr', categoryId: 'inc_salary', date: '2026-11-10' },
+          { id: 'tx2', type: 'expense', amount: 5000, currency: 'KHR', walletId: 'w_khr', categoryId: 'exp_food', date: '2026-11-11' },
+          { id: 'tx3', type: 'income', amount: 250, currency: 'USD', walletId: 'w_usd', categoryId: 'inc_salary', date: '2026-11-15' },
+          { id: 'tx4', type: 'expense', amount: 40, currency: 'USD', walletId: 'w_usd', categoryId: 'exp_food', date: '2026-11-16' }
+        ];
+        state.budgets.monthly['2026-11'] = {
+          overallLimitUSD: 100,
+          overallLimitKHR: 20000,
+          categories: {
+            'exp_food::USD': { amount: 50, currency: 'USD' },
+            'exp_food::KHR': { amount: 10000, currency: 'KHR' }
+          }
+        };
+        const sep = Engine.getSeparateNetBalances(state);
+        assertEqual(sep.USD, 310, 'Separate USD balance');
+        assertEqual(sep.KHR, 15000, 'Separate KHR balance');
+        const mSum = Engine.getMonthlySummary(state, 2026, 11, 'USD');
+        assertEqual(mSum.byCurrency.USD.income, 250, 'Native USD income');
+        assertEqual(mSum.byCurrency.KHR.income, 20000, 'Native KHR income');
+        const dualB = Engine.getDualBudgetProgress(state, 2026, 11, false);
+        assertEqual(dualB.USD.spent, 40, 'USD budget spent');
+        assertEqual(dualB.KHR.spent, 5000, 'KHR budget spent');
+      });
+
       const passed = results.filter((r) => r.ok).length;
       const failed = results.length - passed;
       document.getElementById('summary').innerHTML =
