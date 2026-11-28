@@ -229,7 +229,11 @@
       removePhoto: 'លុបរូប',
       profilePhotoOptional: 'រូបភាពប្រវត្តិរូប (ដាក់ឬមិនដាក់ក៏បាន)',
       toastPhotoSaved: 'បានរក្សាទុករូបភាពប្រវត្តិរូប',
-      toastInvalidImage: 'សូមជ្រើសរើសឯកសាររូបភាពត្រឹមត្រូវ'
+      toastInvalidImage: 'សូមជ្រើសរើសឯកសាររូបភាពត្រឹមត្រូវ',
+      welcomePrefix: 'សូមស្វាគមន៍!',
+      welcomeSuffix: 'មកកាន់កាបូបលុយ',
+      welcomeSubnote: 'ទិន្នន័យថវិកាផ្ទាល់ខ្លួនរបស់អ្នកត្រូវបានរៀបចំរួចរាល់',
+      welcomeContinueBtn: 'ចូលទៅកាន់កាបូបលុយ'
     },
     en: {
       appName: 'My Wallet',
@@ -443,7 +447,11 @@
       removePhoto: 'Remove',
       profilePhotoOptional: 'Profile Photo (Optional)',
       toastPhotoSaved: 'Profile photo updated',
-      toastInvalidImage: 'Please choose a valid image file'
+      toastInvalidImage: 'Please choose a valid image file',
+      welcomePrefix: 'Welcome!',
+      welcomeSuffix: 'to My Wallet',
+      welcomeSubnote: 'Your personal finances are ready and securely isolated',
+      welcomeContinueBtn: 'Open My Wallet'
     }
   };
 

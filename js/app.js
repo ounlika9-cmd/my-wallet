@@ -29,6 +29,8 @@
   let currentAccount = null;
   let state = null;
   let toastTimer = null;
+  let welcomeTimer = null;
+  let welcomeFadeTimer = null;
   let pendingAvatarTarget = null;
   const authUi = {
     mode: 'register',
@@ -239,6 +241,65 @@
     ui.historySearch = '';
   }
 
+  function closeWelcomeSplash(immediate) {
+    clearTimeout(welcomeTimer);
+    clearTimeout(welcomeFadeTimer);
+    welcomeTimer = null;
+    welcomeFadeTimer = null;
+    const el = document.getElementById('welcome-overlay');
+    if (!el || el.classList.contains('hidden')) return;
+    if (immediate) {
+      el.classList.remove('is-closing');
+      el.classList.add('hidden');
+      el.innerHTML = '';
+      return;
+    }
+    el.classList.add('is-closing');
+    welcomeFadeTimer = setTimeout(() => {
+      el.classList.remove('is-closing');
+      el.classList.add('hidden');
+      el.innerHTML = '';
+    }, 220);
+  }
+
+  function showWelcomeSplash() {
+    if (!currentAccount) return;
+    const el = document.getElementById('welcome-overlay');
+    if (!el) return;
+    closeWelcomeSplash(true);
+    el.innerHTML = `
+      <div class="welcome-card">
+        <div class="welcome-halo-wrap">
+          <div class="welcome-rays" aria-hidden="true"></div>
+          <div class="welcome-ring" aria-hidden="true"></div>
+          <div class="welcome-avatar-circle">
+            ${renderAvatarInner(currentAccount.displayName, currentAccount.avatar)}
+          </div>
+        </div>
+        <div class="welcome-badge">✨ ${escapeHtml(t('appName'))}</div>
+        <h2 class="welcome-title">
+          ${escapeHtml(t('welcomePrefix'))}
+          <span class="welcome-name">${escapeHtml(currentAccount.displayName)}</span>
+          ${escapeHtml(t('welcomeSuffix'))}
+        </h2>
+        <p class="welcome-subnote">${escapeHtml(t('welcomeSubnote'))}</p>
+        <button id="btn-welcome-continue" class="btn btn-primary welcome-cta" type="button">
+          ✨ ${escapeHtml(t('welcomeContinueBtn'))}
+        </button>
+      </div>
+    `;
+    el.classList.remove('hidden');
+
+    const cta = document.getElementById('btn-welcome-continue');
+    if (cta) {
+      cta.addEventListener('click', () => closeWelcomeSplash(false));
+    }
+    el.onclick = (e) => {
+      if (e.target === el) closeWelcomeSplash(false);
+    };
+    welcomeTimer = setTimeout(() => closeWelcomeSplash(false), 4500);
+  }
+
   function enterAuthenticatedApp(sessionResult) {
     currentAccount = sessionResult.account;
     state = sessionResult.state;
@@ -248,6 +309,7 @@
     document.getElementById('auth-screen').innerHTML = '';
     document.getElementById('app').classList.remove('hidden');
     render();
+    showWelcomeSplash();
   }
 
   function handleLogout() {
@@ -255,6 +317,7 @@
     currentAccount = null;
     state = null;
     resetAuthDrafts();
+    closeWelcomeSplash(true);
     closeModal();
     document.getElementById('main-content').innerHTML = '';
     document.getElementById('app').classList.add('hidden');
@@ -2489,7 +2552,10 @@
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeModal();
+      if (e.key === 'Escape') {
+        closeWelcomeSplash(false);
+        closeModal();
+      }
     });
 
     document.getElementById('input-import-json').addEventListener('change', (e) => {
