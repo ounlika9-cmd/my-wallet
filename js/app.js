@@ -50,6 +50,7 @@
     } catch (err) {
       console.warn('Failed to save user state:', err);
     }
+    A.pushStateRemote(currentAccount.id, state);
   }
 
   function lang() {
@@ -435,6 +436,10 @@
 
     document.getElementById('auth-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const formEl = e.currentTarget;
+      const submitBtn = formEl.querySelector('button[type="submit"]');
+      if (submitBtn && submitBtn.disabled) return;
+      if (submitBtn) submitBtn.disabled = true;
       authUi.error = '';
       const username = document.getElementById('auth-user').value;
       const password = document.getElementById('auth-pass').value;
@@ -443,7 +448,7 @@
           const displayName = document.getElementById('auth-name').value;
           const initialUSD = Number(document.getElementById('auth-init-usd').value) || 0;
           const initialKHR = Number(document.getElementById('auth-init-khr').value) || 0;
-          const res = await A.registerAccount(localStorage, E, {
+          const res = await A.registerWithSync(localStorage, E, {
             displayName,
             username,
             password,
@@ -455,10 +460,11 @@
           });
           enterAuthenticatedApp(res);
         } else {
-          const res = await A.loginAccount(localStorage, E, { username, password });
+          const res = await A.loginWithSync(localStorage, E, { username, password });
           enterAuthenticatedApp(res);
         }
       } catch (err) {
+        if (submitBtn) submitBtn.disabled = false;
         captureAuthDrafts();
         authUi.error = authErrorToMessage(err && err.message);
         renderAuthScreen();
@@ -2355,6 +2361,7 @@
       remSettingsAvatar.addEventListener('click', () => {
         if (!currentAccount) return;
         A.setUserAvatar(localStorage, currentAccount.id, '');
+        A.pushAvatarRemote(currentAccount.id, '');
         currentAccount.avatar = '';
         render();
         openSettingsModal();
@@ -2365,7 +2372,7 @@
     document.getElementById('change-pass-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
-        await A.changePassword(
+        await A.changePasswordWithSync(
           localStorage,
           currentAccount.id,
           document.getElementById('cp-old').value,
@@ -2569,6 +2576,7 @@
           }
           if (currentAccount) {
             const saved = A.setUserAvatar(localStorage, currentAccount.id, dataUrl);
+            A.pushAvatarRemote(currentAccount.id, saved);
             currentAccount.avatar = saved;
             const reopenSettings = isSettingsModalOpen();
             render();
@@ -2790,8 +2798,16 @@
   const restoredSession = A.restoreSession(localStorage, E);
   if (restoredSession) {
     enterAuthenticatedApp(restoredSession);
+    A.syncLocalAccountToServer(localStorage, E, restoredSession.account.id);
   } else {
-    authUi.mode = A.hasAnyAccount(localStorage) ? 'login' : 'register';
-    renderAuthScreen();
+    (async function initAuthScreen() {
+      if (A.hasAnyAccount(localStorage)) {
+        authUi.mode = 'login';
+      } else {
+        const srv = await A.fetchServerStatus(900);
+        authUi.mode = srv.hasAccounts ? 'login' : 'register';
+      }
+      renderAuthScreen();
+    })();
   }
 })();

@@ -257,6 +257,14 @@
         assertEqual(Auth.getUserAvatar(memStorage, backA.account.id), '', 'Avatar removed cleanly');
       });
 
+      await runTest('Pure-JS SHA-256 matches NIST vector and WebCrypto across HTTP and localhost', async () => {
+        const nist = Auth.sha256HexPureJs('abc');
+        assertEqual(nist, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', 'NIST abc SHA-256');
+        const khmerPure = Auth.sha256HexPureJs('salt123:សួរស្តី1234');
+        const khmerWeb = await Auth.hashPassword('សួរស្តី1234', 'salt123');
+        assertEqual(khmerPure, khmerWeb, 'Pure-JS SHA-256 equals hashPassword');
+      });
+
       const passed = results.filter((r) => r.ok).length;
       const failed = results.length - passed;
       document.getElementById('summary').innerHTML =

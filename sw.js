@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-wallet-pwa-v20';
+const CACHE_NAME = 'my-wallet-pwa-v21';
 const ASSETS = [
   './',
   './index.html',
@@ -6,10 +6,10 @@ const ASSETS = [
   './css/styles.css?v=19',
   './js/i18n.js?v=14',
   './js/engine.js?v=14',
-  './js/auth.js?v=14',
+  './js/auth.js?v=21',
   './js/charts.js?v=14',
   './js/pdf.js?v=20',
-  './js/app.js?v=20',
+  './js/app.js?v=21',
   './icons/khmer-crest.png?v=20',
   './icons/khmer-crest-512.png?v=20',
   './icons/khmer-apsara.png?v=17',
@@ -37,6 +37,7 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const reqUrl = new URL(event.request.url);
   if (reqUrl.origin !== self.location.origin) return;
+  if (reqUrl.pathname.startsWith('/api/')) return;
 
   event.respondWith(
     fetch(event.request, { cache: 'no-store' })
