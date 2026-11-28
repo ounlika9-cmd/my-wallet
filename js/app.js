@@ -5,7 +5,7 @@
   const I = window.WalletI18n;
   const C = window.WalletCharts;
 
-  const STORAGE_KEY = 'my_wallet_app_state_v1';
+  const STORAGE_KEY = 'my_wallet_app_state_v2';
   let deferredInstallPrompt = null;
 
   const now = new Date();
@@ -33,15 +33,21 @@
         return E.parseAndValidateBackup(raw);
       }
     } catch (err) {
-      console.warn('Could not load saved state, initializing demo state:', err);
+      console.warn('Could not load saved state, initializing empty state:', err);
     }
-    const seeded = E.createDemoState(ui.selectedYear, ui.selectedMonth);
+    const fresh = E.createEmptyState({
+      language: 'km',
+      displayCurrency: 'USD',
+      exchangeRate: E.DEFAULT_EXCHANGE_RATE,
+      theme: 'light'
+    });
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
+      localStorage.removeItem('my_wallet_app_state_v1');
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
     } catch (_) {
       // Ignore storage quota errors
     }
-    return seeded;
+    return fresh;
   }
 
   function saveState() {

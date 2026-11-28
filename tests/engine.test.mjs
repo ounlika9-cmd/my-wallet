@@ -6,6 +6,25 @@ const require = createRequire(import.meta.url);
 const Engine = require('../js/engine.js');
 const I18n = require('../js/i18n.js');
 
+test('fresh empty state starts completely from zero', () => {
+  const empty = Engine.createEmptyState({ language: 'km', displayCurrency: 'USD', exchangeRate: 4000 });
+  assert.equal(Engine.getTotalNetBalance(empty, 'USD'), 0);
+  assert.equal(Engine.getTotalNetBalance(empty, 'KHR'), 0);
+  for (const wb of Engine.getWalletBalances(empty)) {
+    assert.equal(wb.balance, 0);
+  }
+  assert.equal(empty.transactions.length, 0);
+  assert.equal(empty.recurring.length, 0);
+  assert.equal(Object.keys(empty.budgets.monthly).length, 0);
+  assert.equal(Object.keys(empty.budgets.yearly).length, 0);
+  const mSum = Engine.getMonthlySummary(empty, 2026, 11, 'USD');
+  const ySum = Engine.getYearlySummary(empty, 2026, 'USD');
+  assert.equal(mSum.income, 0);
+  assert.equal(mSum.expense, 0);
+  assert.equal(ySum.income, 0);
+  assert.equal(ySum.expense, 0);
+});
+
 test('currency conversion USD <-> KHR and formatting', () => {
   assert.equal(Engine.convertAmount(10, 'USD', 'KHR', 4100), 41000);
   assert.equal(Engine.convertAmount(82000, 'KHR', 'USD', 4100), 20);
