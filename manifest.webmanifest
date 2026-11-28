@@ -1,0 +1,25 @@
+{
+  "name": "កាបូបថវិកាខ្ញុំ • My Wallet",
+  "short_name": "My Wallet",
+  "description": "Mobile-first personal budget, monthly & yearly income and expense manager supporting Khmer/English and USD/KHR.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f7fb",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "./icons/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

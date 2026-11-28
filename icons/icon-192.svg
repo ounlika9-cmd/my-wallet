@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#ecfdf5" stop-opacity="0.95"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="44" fill="url(#bg)"/>
+  <rect x="30" y="50" width="132" height="94" rx="22" fill="url(#card)"/>
+  <rect x="30" y="68" width="132" height="18" fill="#14b8a6" opacity="0.28"/>
+  <rect x="114" y="88" width="54" height="32" rx="14" fill="#0f766e"/>
+  <circle cx="132" cy="104" r="7" fill="#fde047"/>
+  <text x="48" y="122" font-family="system-ui, sans-serif" font-size="28" font-weight="800" fill="#0f766e">$ ៛</text>
+</svg>

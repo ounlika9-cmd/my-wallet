@@ -1,0 +1,144 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const Engine = require('../js/engine.js');
+const I18n = require('../js/i18n.js');
+
+test('currency conversion USD <-> KHR and formatting', () => {
+  assert.equal(Engine.convertAmount(10, 'USD', 'KHR', 4100), 41000);
+  assert.equal(Engine.convertAmount(82000, 'KHR', 'USD', 4100), 20);
+  assert.equal(Engine.convertAmount(50, 'USD', 'USD', 4100), 50);
+  assert.equal(Engine.formatMoney(1250.5, 'USD'), '$1,250.50');
+  assert.equal(Engine.formatMoney(450000, 'KHR'), '450,000 ៛');
+  assert.equal(Engine.formatMoney(-25, 'USD'), '-$25.00');
+});
+
+test('multi-wallet balances and cross-currency transfers do not inflate income/expense', () => {
+  const state = Engine.createEmptyState({ displayCurrency: 'USD', exchangeRate: 4000 });
+  state.wallets = [
+    { id: 'w_usd', name: 'Bank', type: 'bank', currency: 'USD', initialBalance: 1000 },
+    { id: 'w_khr', name: 'Cash', type: 'cash', currency: 'KHR', initialBalance: 200000 }
+  ];
+  state.transactions = [
+    { id: 't1', type: 'income', amount: 500, currency: 'USD', walletId: 'w_usd', categoryId: 'inc_salary', date: '2026-11-01' },
+    { id: 't2', type: 'expense', amount: 40000, currency: 'KHR', walletId: 'w_khr', categoryId: 'exp_food', date: '2026-11-05' },
+    { id: 't3', type: 'transfer', amount: 100, currency: 'USD', walletId: 'w_usd', toWalletId: 'w_khr', toAmount: 400000, toCurrency: 'KHR', date: '2026-11-10' }
+  ];
+
+  const balances = Engine.getWalletBalances(state);
+  const usdBal = balances.find((b) => b.wallet.id === 'w_usd').balance;
+  const khrBal = balances.find((b) => b.wallet.id === 'w_khr').balance;
+
+  assert.equal(usdBal, 1400); // 1000 + 500 - 100
+  assert.equal(khrBal, 560000); // 200000 - 40000 + 400000
+
+  // Total net balance in USD: 1400 + (560000 / 4000 = 140) = 1540
+  assert.equal(Engine.getTotalNetBalance(state, 'USD'), 1540);
+
+  const mSum = Engine.getMonthlySummary(state, 2026, 11, 'USD');
+  assert.equal(mSum.income, 500);
+  assert.equal(mSum.expense, 10); // 40000 KHR = $10
+  assert.equal(mSum.net, 490);
+});
+
+test('monthly and yearly aggregations avoid timezone off-by-one and compute averages', () => {
+  const state = Engine.createEmptyState({ displayCurrency: 'USD', exchangeRate: 4000 });
+  state.transactions = [
+    { id: 'a1', type: 'income', amount: 1000, currency: 'USD', walletId: 'wal_bank', categoryId: 'inc_salary', date: '2026-01-01' },
+    { id: 'a2', type: 'expense', amount: 400, currency: 'USD', walletId: 'wal_bank', categoryId: 'exp_home', date: '2026-01-31' },
+    { id: 'a3', type: 'income', amount: 1200, currency: 'USD', walletId: 'wal_bank', categoryId: 'inc_salary', date: '2026-12-31' },
+    { id: 'a4', type: 'expense', amount: 800000, currency: 'KHR', walletId: 'wal_cash', categoryId: 'exp_food', date: '2026-12-01' }
+  ];
+
+  const jan = Engine.getMonthlySummary(state, 2026, 1, 'USD');
+  const dec = Engine.getMonthlySummary(state, 2026, 12, 'USD');
+  const yr = Engine.getYearlySummary(state, 2026, 'USD');
+
+  assert.equal(jan.income, 1000);
+  assert.equal(jan.expense, 400);
+  assert.equal(dec.income, 1200);
+  assert.equal(dec.expense, 200);
+  assert.equal(yr.income, 2200);
+  assert.equal(yr.expense, 600);
+  assert.equal(yr.net, 1600);
+  assert.equal(yr.activeMonthsCount, 2);
+  assert.equal(yr.bestMonth.month, 12);
+  assert.equal(yr.highestSpendMonth.month, 1);
+});
+
+test('monthly and yearly budget progress status & derived yearly sum', () => {
+  const state = Engine.createEmptyState({ displayCurrency: 'USD', exchangeRate: 4000 });
+  state.transactions = [
+    { id: 'b1', type: 'expense', amount: 90, currency: 'USD', walletId: 'wal_bank', categoryId: 'exp_food', date: '2026-03-10' },
+    { id: 'b2', type: 'expense', amount: 220, currency: 'USD', walletId: 'wal_bank', categoryId: 'exp_home', date: '2026-03-12' }
+  ];
+  state.budgets.monthly['2026-03'] = {
+    overallLimit: { amount: 300, currency: 'USD' },
+    incomeGoal: { amount: 1000, currency: 'USD' },
+    categories: {
+      exp_food: { amount: 100, currency: 'USD' },
+      exp_home: { amount: 200, currency: 'USD' }
+    }
+  };
+
+  const mProg = Engine.getMonthlyBudgetProgress(state, 2026, 3, 'USD');
+  assert.equal(mProg.spent, 310);
+  assert.equal(mProg.status, 'over');
+  const foodCat = mProg.categories.find((c) => c.categoryId === 'exp_food');
+  const homeCat = mProg.categories.find((c) => c.categoryId === 'exp_home');
+  assert.equal(foodCat.status, 'warning'); // 90%
+  assert.equal(homeCat.status, 'over'); // 110%
+
+  // Derived yearly budget from monthly budgets when no explicit yearly budget exists
+  const yProg = Engine.getYearlyBudgetProgress(state, 2026, 'USD');
+  assert.equal(yProg.source, 'derived');
+  assert.equal(yProg.overallLimit, 300);
+  assert.equal(yProg.spent, 310);
+});
+
+test('recurring items apply cleanly without duplicates and project annual totals', () => {
+  const state = Engine.createEmptyState({ displayCurrency: 'USD', exchangeRate: 4000 });
+  state.recurring = [
+    { id: 'r1', title: 'Salary', type: 'income', amount: 1000, currency: 'USD', walletId: 'wal_bank', categoryId: 'inc_salary', frequency: 'monthly', dayOfMonth: 31, active: true, lastAppliedPeriod: '' },
+    { id: 'r2', title: 'Insurance', type: 'expense', amount: 120, currency: 'USD', walletId: 'wal_bank', categoryId: 'exp_health', frequency: 'yearly', monthOfYear: 2, dayOfMonth: 29, active: true, lastAppliedPeriod: '' }
+  ];
+
+  const proj = Engine.getRecurringProjections(state, 'USD');
+  assert.equal(proj.monthlyIncome, 1000);
+  assert.equal(proj.yearlyIncome, 12000);
+  assert.equal(proj.yearlyExpense, 120);
+
+  // Apply to Feb 2026 (non-leap year -> day 31 & 29 clamp to Feb 28!)
+  const pendingFeb = Engine.getPendingRecurringForMonth(state, 2026, 2);
+  assert.equal(pendingFeb.length, 2);
+
+  const count1 = Engine.applyRecurringToMonth(state, 2026, 2);
+  assert.equal(count1, 2);
+  assert.equal(state.transactions.length, 2);
+  assert.equal(state.transactions[0].date, '2026-02-28');
+  assert.equal(state.transactions[1].date, '2026-02-28');
+
+  // Re-applying same month should apply 0
+  const count2 = Engine.applyRecurringToMonth(state, 2026, 2);
+  assert.equal(count2, 0);
+});
+
+test('CSV export includes UTF-8 BOM and JSON backup round-trips safely', () => {
+  const demo = Engine.createDemoState(2026, 11);
+  const csv = Engine.exportTransactionsCSV(demo, { year: 2026, month: 11 });
+  assert.ok(csv.startsWith('\uFEFFDate,Type,'));
+
+  const json = Engine.exportBackupJSON(demo);
+  const restored = Engine.parseAndValidateBackup(json);
+  assert.equal(restored.wallets.length, demo.wallets.length);
+  assert.equal(restored.transactions.length, demo.transactions.length);
+});
+
+test('Khmer & English i18n keys exist for core labels', () => {
+  assert.ok(I18n.t('km', 'monthlyIncome').length > 0);
+  assert.ok(I18n.t('en', 'yearlyExpense').length > 0);
+  assert.equal(I18n.getMonthLabel('km', 11, 2026), 'ខែវិច្ឆិកា 2026');
+  assert.equal(I18n.getMonthLabel('en', 11, 2026), 'November 2026');
+});
