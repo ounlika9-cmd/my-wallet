@@ -275,11 +275,12 @@
     const errHtml = authUi.error ? `<div class="auth-error">${escapeHtml(authUi.error)}</div>` : '';
 
     authEl.innerHTML = `
-      <div class="auth-card">
+      <div class="auth-card khmer-ornate-card">
+        ${renderKbachCorners()}
         <div class="auth-head">
           <div class="auth-brand">
             <div class="auth-logo">
-              <img src="./icons/icon-192.png?v=8" alt="${escapeHtml(t('appName'))}" width="50" height="50" />
+              <img src="./icons/khmer-crest.png?v=12" alt="${escapeHtml(t('appName'))}" width="50" height="50" />
             </div>
             <div>
               <h1 style="margin:0;font-size:1.08rem;font-weight:800;">${escapeHtml(t('appName'))}</h1>
@@ -324,12 +325,12 @@
               <div style="font-size:0.78rem;font-weight:700;margin-bottom:8px;">💰 ${escapeHtml(t('startingBalancesTitle'))}</div>
               <div class="form-row-2">
                 <div class="form-group">
-                  <label for="auth-init-usd">${escapeHtml(t('startingUsdLabel'))}</label>
-                  <input id="auth-init-usd" class="input" type="number" step="any" min="0" value="${escapeHtml(authUi.draftUSD)}" placeholder="0" />
-                </div>
-                <div class="form-group">
                   <label for="auth-init-khr">${escapeHtml(t('startingKhrLabel'))}</label>
                   <input id="auth-init-khr" class="input" type="number" step="100" min="0" value="${escapeHtml(authUi.draftKHR)}" placeholder="0" />
+                </div>
+                <div class="form-group">
+                  <label for="auth-init-usd">${escapeHtml(t('startingUsdLabel'))}</label>
+                  <input id="auth-init-usd" class="input" type="number" step="any" min="0" value="${escapeHtml(authUi.draftUSD)}" placeholder="0" />
                 </div>
               </div>
             </div>
@@ -440,14 +441,46 @@
     });
   }
 
+  function renderKbachWing(flip) {
+    return `
+      <svg class="kbach-wing${flip ? ' flip' : ''}" viewBox="0 0 64 24" aria-hidden="true">
+        <defs>
+          <linearGradient id="kbGold${flip ? 'R' : 'L'}" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fae59f"/>
+            <stop offset="55%" stop-color="#d7a440"/>
+            <stop offset="100%" stop-color="#9e6d1c"/>
+          </linearGradient>
+        </defs>
+        <path fill="url(#kbGold${flip ? 'R' : 'L'})" d="M62,13 C52,13 46,6 37,5 C30,4 26,8 22,11 C27,9 32,9 37,11 C31,12 24,13 15,11 C19,7 22,4 27,3 C18,2 11,7 4,12 C11,16 20,19 31,18 C25,16 21,15 18,14 C27,15 35,15 43,14 C48,14 54,15 62,13 Z"/>
+        <circle cx="57" cy="13" r="2.1" fill="#fae59f"/>
+      </svg>
+    `;
+  }
+
+  function renderKbachCorners() {
+    const cornerSvg = (pos) => `
+      <svg class="kbach-corner ${pos}" viewBox="0 0 40 40" aria-hidden="true">
+        <path fill="none" stroke="#e4b756" stroke-width="1.6" d="M2,22 L2,5 Q2,2 5,2 L22,2"/>
+        <path fill="#f2cf78" d="M4,4 C10,4 14,6 18,9 C13,8 9,8 7,10 C11,10 15,12 17,15 C12,13 9,13 7,16 C6,13 5,9 4,4 Z"/>
+        <circle cx="24" cy="4" r="1.4" fill="#f2cf78"/>
+        <circle cx="4" cy="24" r="1.4" fill="#f2cf78"/>
+      </svg>
+    `;
+    return `${cornerSvg('tl')}${cornerSvg('tr')}${cornerSvg('bl')}${cornerSvg('br')}`;
+  }
+
   function renderPeriodBar(mode) {
     const label = mode === 'year'
       ? `${ui.selectedYear}`
       : I.getMonthLabel(lang(), ui.selectedMonth, ui.selectedYear);
     return `
-      <div class="period-bar">
+      <div class="period-bar khmer-period-bar">
         <button class="period-nav-btn" data-action="${mode === 'year' ? 'prev-year' : 'prev-month'}" type="button" aria-label="Previous">‹</button>
-        <div class="period-label">${escapeHtml(label)}</div>
+        <div class="period-label-wrap">
+          ${renderKbachWing(false)}
+          <div class="period-label">${escapeHtml(label)}</div>
+          ${renderKbachWing(true)}
+        </div>
         <button class="period-nav-btn" data-action="${mode === 'year' ? 'next-year' : 'next-month'}" type="button" aria-label="Next">›</button>
       </div>
     `;
@@ -462,8 +495,8 @@
     };
     return `
       <div class="dual-val-stack">
-        <div class="dual-val-main ${clsFor(usdVal)}">${escapeHtml(fmt(usdVal, 'USD'))}</div>
-        <div class="dual-val-sub ${clsFor(khrVal)}">${escapeHtml(fmt(khrVal, 'KHR'))}</div>
+        <div class="dual-val-main ${clsFor(khrVal)}">${escapeHtml(fmt(khrVal, 'KHR'))}</div>
+        <div class="dual-val-sub ${clsFor(usdVal)}">${escapeHtml(fmt(usdVal, 'USD'))}</div>
       </div>
     `;
   }
@@ -509,8 +542,8 @@
       `;
     }
     let html = '';
-    if (hasUSD) html += renderProgressBlock(`${titlePrefix} ($)`, usd.spent, usd.overallLimit, usd.percent, usd.status, 'USD');
     if (hasKHR) html += renderProgressBlock(`${titlePrefix} (៛)`, khr.spent, khr.overallLimit, khr.percent, khr.status, 'KHR');
+    if (hasUSD) html += renderProgressBlock(`${titlePrefix} ($)`, usd.spent, usd.overallLimit, usd.percent, usd.status, 'USD');
     return html;
   }
 
@@ -609,7 +642,9 @@
     ` : '';
 
     return `
-      <section class="hero-card">
+      <section class="hero-card khmer-hero-card">
+        ${renderKbachCorners()}
+        <img class="hero-goddess-art" src="./icons/khmer-apsara.jpg?v=12" alt="" aria-hidden="true" />
         <div class="hero-top">
           <div class="hero-profile-row">
             <button id="btn-hero-avatar" class="hero-avatar-btn" data-action="pick-avatar" type="button" title="${escapeHtml(t(currentAccount && currentAccount.avatar ? 'changePhoto' : 'uploadPhoto'))}" aria-label="${escapeHtml(t(currentAccount && currentAccount.avatar ? 'changePhoto' : 'uploadPhoto'))}">
@@ -624,12 +659,12 @@
         </div>
         <div class="hero-dual-grid">
           <div class="hero-curr-box">
-            <div class="hero-curr-tag">💵 ${escapeHtml(t('usdBalance'))}</div>
-            <div class="hero-curr-val">${escapeHtml(fmt(sepBal.USD, 'USD'))}</div>
-          </div>
-          <div class="hero-curr-box">
             <div class="hero-curr-tag">🇰🇭 ${escapeHtml(t('khrBalance'))}</div>
             <div class="hero-curr-val">${escapeHtml(fmt(sepBal.KHR, 'KHR'))}</div>
+          </div>
+          <div class="hero-curr-box">
+            <div class="hero-curr-tag">💵 ${escapeHtml(t('usdBalance'))}</div>
+            <div class="hero-curr-val">${escapeHtml(fmt(sepBal.USD, 'USD'))}</div>
           </div>
         </div>
         <div class="wallet-strip">
@@ -777,9 +812,9 @@
         </div>
 
         <div class="pill-filters">
-          ${['all', 'USD', 'KHR'].map((cc) => `
+          ${['all', 'KHR', 'USD'].map((cc) => `
             <button class="filter-pill ${ui.historyCurrency === cc ? 'active' : ''}" data-action="hist-curr" data-val="${cc}" type="button">
-              ${cc === 'all' ? escapeHtml(t('allCurrencies')) : (cc === 'USD' ? 'USD ($)' : 'KHR (៛)')}
+              ${cc === 'all' ? escapeHtml(t('allCurrencies')) : (cc === 'KHR' ? 'KHR (៛)' : 'USD ($)')}
             </button>
           `).join('')}
         </div>
@@ -900,13 +935,13 @@
       const dual = E.getDualBudgetProgress(state, ui.selectedYear, ui.selectedMonth, isYearly);
       const usdBlock = renderCurrencyBudgetBlock(dual.USD, 'USD');
       const khrBlock = renderCurrencyBudgetBlock(dual.KHR, 'KHR');
-      const overallHtml = (usdBlock || khrBlock)
-        ? `${usdBlock}${khrBlock}`
+      const overallHtml = (khrBlock || usdBlock)
+        ? `${khrBlock}${usdBlock}`
         : `<div class="empty-state" style="padding:14px 8px;">${escapeHtml(t('noBudgetSet'))}</div>`;
 
       const catCards = [
-        ...dual.USD.categories.map((item) => renderBudgetCategoryCard(item, ui.budgetMode, 'USD')),
-        ...dual.KHR.categories.map((item) => renderBudgetCategoryCard(item, ui.budgetMode, 'KHR'))
+        ...dual.KHR.categories.map((item) => renderBudgetCategoryCard(item, ui.budgetMode, 'KHR')),
+        ...dual.USD.categories.map((item) => renderBudgetCategoryCard(item, ui.budgetMode, 'USD'))
       ];
 
       const sourceBadge = isYearly
@@ -1083,11 +1118,11 @@
     return `
       <section class="card">
         <div class="card-header">
-          <h2 class="card-title">🍩 ${escapeHtml(t('categoryBreakdown'))} ($ &amp; ៛)</h2>
+          <h2 class="card-title">🍩 ${escapeHtml(t('categoryBreakdown'))} (៛ &amp; $)</h2>
           ${toggleHtml}
         </div>
-        ${renderCategoryBreakdownForCurrency(usdMap, usdTotal, 'USD', activeType)}
         ${renderCategoryBreakdownForCurrency(khrMap, khrTotal, 'KHR', activeType)}
+        ${renderCategoryBreakdownForCurrency(usdMap, usdTotal, 'USD', activeType)}
       </section>
     `;
   }
@@ -1131,10 +1166,10 @@
     return `
       <section class="card">
         <div class="card-header">
-          <h2 class="card-title">⚖️ ${escapeHtml(t('combinedCompareTitle'))} ($ &amp; ៛)</h2>
+          <h2 class="card-title">⚖️ ${escapeHtml(t('combinedCompareTitle'))} (៛ &amp; $)</h2>
         </div>
-        ${renderBlock(usd, 'USD')}
         ${renderBlock(khr, 'KHR')}
+        ${renderBlock(usd, 'USD')}
       </section>
     `;
   }
@@ -1190,12 +1225,12 @@
 
           <section class="kpi-grid-3">
             <div class="stat-box">
-              <div class="stat-label">${escapeHtml(t('usdBalance'))}</div>
-              <div class="stat-val ${valClass}">${escapeHtml(fmt(valUSD, 'USD'))}</div>
-            </div>
-            <div class="stat-box">
               <div class="stat-label">${escapeHtml(t('khrBalance'))}</div>
               <div class="stat-val ${valClass}">${escapeHtml(fmt(valKHR, 'KHR'))}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">${escapeHtml(t('usdBalance'))}</div>
+              <div class="stat-val ${valClass}">${escapeHtml(fmt(valUSD, 'USD'))}</div>
             </div>
             <div class="stat-box">
               <div class="stat-label">${escapeHtml(t(isInc ? 'incomeTransactions' : 'expenseTransactions'))}</div>
@@ -1205,14 +1240,7 @@
 
           <section class="card">
             <div class="card-header">
-              <h2 class="card-title">${isInc ? '📈' : '📉'} ${escapeHtml(t(isInc ? 'dailyIncome' : 'dailySpending'))} ($ &amp; ៛)</h2>
-            </div>
-            <div class="curr-split-block">
-              <div class="section-curr-head">
-                <span class="badge badge-neutral">${escapeHtml(t('usdSection'))}</span>
-                <span class="${valClass}" style="font-weight:700;font-size:0.82rem;">${escapeHtml(fmt(valUSD, 'USD'))}</span>
-              </div>
-              ${C.renderDailyBarChart(usd.dailyTotals, 'USD', lang(), { field: ui.reportFocus })}
+              <h2 class="card-title">${isInc ? '📈' : '📉'} ${escapeHtml(t(isInc ? 'dailyIncome' : 'dailySpending'))} (៛ &amp; $)</h2>
             </div>
             <div class="curr-split-block">
               <div class="section-curr-head">
@@ -1220,6 +1248,13 @@
                 <span class="${valClass}" style="font-weight:700;font-size:0.82rem;">${escapeHtml(fmt(valKHR, 'KHR'))}</span>
               </div>
               ${C.renderDailyBarChart(khr.dailyTotals, 'KHR', lang(), { field: ui.reportFocus })}
+            </div>
+            <div class="curr-split-block">
+              <div class="section-curr-head">
+                <span class="badge badge-neutral">${escapeHtml(t('usdSection'))}</span>
+                <span class="${valClass}" style="font-weight:700;font-size:0.82rem;">${escapeHtml(fmt(valUSD, 'USD'))}</span>
+              </div>
+              ${C.renderDailyBarChart(usd.dailyTotals, 'USD', lang(), { field: ui.reportFocus })}
             </div>
           </section>
 
@@ -1263,14 +1298,7 @@
 
         <section class="card">
           <div class="card-header">
-            <h2 class="card-title">📉 ${escapeHtml(t('dailySpending'))} ($ &amp; ៛)</h2>
-          </div>
-          <div class="curr-split-block">
-            <div class="section-curr-head">
-              <span class="badge badge-neutral">${escapeHtml(t('usdSection'))}</span>
-              <span class="text-expense" style="font-weight:700;font-size:0.82rem;">${escapeHtml(fmt(usd.expense, 'USD'))}</span>
-            </div>
-            ${C.renderDailyBarChart(usd.dailyTotals, 'USD', lang(), { field: 'expense' })}
+            <h2 class="card-title">📉 ${escapeHtml(t('dailySpending'))} (៛ &amp; $)</h2>
           </div>
           <div class="curr-split-block">
             <div class="section-curr-head">
@@ -1278,6 +1306,13 @@
               <span class="text-expense" style="font-weight:700;font-size:0.82rem;">${escapeHtml(fmt(khr.expense, 'KHR'))}</span>
             </div>
             ${C.renderDailyBarChart(khr.dailyTotals, 'KHR', lang(), { field: 'expense' })}
+          </div>
+          <div class="curr-split-block">
+            <div class="section-curr-head">
+              <span class="badge badge-neutral">${escapeHtml(t('usdSection'))}</span>
+              <span class="text-expense" style="font-weight:700;font-size:0.82rem;">${escapeHtml(fmt(usd.expense, 'USD'))}</span>
+            </div>
+            ${C.renderDailyBarChart(usd.dailyTotals, 'USD', lang(), { field: 'expense' })}
           </div>
         </section>
 
@@ -1306,8 +1341,8 @@
         return `
           <tr data-action="jump-month" data-month="${m.month}">
             <td>${escapeHtml(I.getShortMonthLabel(lang(), m.month))}</td>
-            <td class="${valClass}" style="font-weight:700;">${escapeHtml(fmt(mu, 'USD'))}</td>
             <td class="${valClass}" style="font-weight:700;">${escapeHtml(fmt(mk, 'KHR'))}</td>
+            <td class="${valClass}" style="font-weight:700;">${escapeHtml(fmt(mu, 'USD'))}</td>
           </tr>
         `;
       }).join('');
@@ -1320,12 +1355,12 @@
 
         <section class="kpi-grid-3">
           <div class="stat-box">
-            <div class="stat-label">${escapeHtml(t('usdBalance'))}</div>
-            <div class="stat-val ${valClass}">${escapeHtml(fmt(valUSD, 'USD'))}</div>
-          </div>
-          <div class="stat-box">
             <div class="stat-label">${escapeHtml(t('khrBalance'))}</div>
             <div class="stat-val ${valClass}">${escapeHtml(fmt(valKHR, 'KHR'))}</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">${escapeHtml(t('usdBalance'))}</div>
+            <div class="stat-val ${valClass}">${escapeHtml(fmt(valUSD, 'USD'))}</div>
           </div>
           <div class="stat-box">
             <div class="stat-label">${escapeHtml(t(isInc ? 'avgMonthlyIncome' : 'avgMonthlyExpense'))}</div>
@@ -1340,15 +1375,15 @@
           </div>
           <div class="curr-split-block">
             <div class="section-curr-head">
-              <span class="badge badge-neutral">${escapeHtml(t('usdSection'))}</span>
-            </div>
-            ${C.renderMonthlyBarChart(usdMonths, 'USD', lang(), { selectedMonth: ui.selectedMonth, seriesMode: ui.reportFocus })}
-          </div>
-          <div class="curr-split-block">
-            <div class="section-curr-head">
               <span class="badge badge-neutral">${escapeHtml(t('khrSection'))}</span>
             </div>
             ${C.renderMonthlyBarChart(khrMonths, 'KHR', lang(), { selectedMonth: ui.selectedMonth, seriesMode: ui.reportFocus })}
+          </div>
+          <div class="curr-split-block">
+            <div class="section-curr-head">
+              <span class="badge badge-neutral">${escapeHtml(t('usdSection'))}</span>
+            </div>
+            ${C.renderMonthlyBarChart(usdMonths, 'USD', lang(), { selectedMonth: ui.selectedMonth, seriesMode: ui.reportFocus })}
           </div>
         </section>
 
@@ -1363,8 +1398,8 @@
               <thead>
                 <tr>
                   <th>${escapeHtml(t('monthCol'))}</th>
-                  <th>${escapeHtml(t('usdBalance'))}</th>
                   <th>${escapeHtml(t('khrBalance'))}</th>
+                  <th>${escapeHtml(t('usdBalance'))}</th>
                 </tr>
               </thead>
               <tbody>${focusedTableRows}</tbody>
@@ -1381,16 +1416,16 @@
         <tr data-action="jump-month" data-month="${m.month}">
           <td>${escapeHtml(I.getShortMonthLabel(lang(), m.month))}</td>
           <td>
-            <div class="text-income">${escapeHtml(fmt(mu.income, 'USD'))}</div>
-            <div class="text-income" style="font-size:0.7rem;">${escapeHtml(fmt(mk.income, 'KHR'))}</div>
+            <div class="text-income">${escapeHtml(fmt(mk.income, 'KHR'))}</div>
+            <div class="text-income" style="font-size:0.7rem;">${escapeHtml(fmt(mu.income, 'USD'))}</div>
           </td>
           <td>
-            <div class="text-expense">${escapeHtml(fmt(mu.expense, 'USD'))}</div>
-            <div class="text-expense" style="font-size:0.7rem;">${escapeHtml(fmt(mk.expense, 'KHR'))}</div>
+            <div class="text-expense">${escapeHtml(fmt(mk.expense, 'KHR'))}</div>
+            <div class="text-expense" style="font-size:0.7rem;">${escapeHtml(fmt(mu.expense, 'USD'))}</div>
           </td>
           <td style="font-weight:700;">
-            <div class="${mu.net >= 0 ? 'text-income' : 'text-expense'}">${escapeHtml(fmt(mu.net, 'USD'))}</div>
-            <div class="${mk.net >= 0 ? 'text-income' : 'text-expense'}" style="font-size:0.7rem;">${escapeHtml(fmt(mk.net, 'KHR'))}</div>
+            <div class="${mk.net >= 0 ? 'text-income' : 'text-expense'}">${escapeHtml(fmt(mk.net, 'KHR'))}</div>
+            <div class="${mu.net >= 0 ? 'text-income' : 'text-expense'}" style="font-size:0.7rem;">${escapeHtml(fmt(mu.net, 'USD'))}</div>
           </td>
         </tr>
       `;
@@ -1440,15 +1475,15 @@
         </div>
         <div class="curr-split-block">
           <div class="section-curr-head">
-            <span class="badge badge-neutral">${escapeHtml(t('usdSection'))}</span>
-          </div>
-          ${C.renderMonthlyBarChart(usdMonths, 'USD', lang(), { selectedMonth: ui.selectedMonth })}
-        </div>
-        <div class="curr-split-block">
-          <div class="section-curr-head">
             <span class="badge badge-neutral">${escapeHtml(t('khrSection'))}</span>
           </div>
           ${C.renderMonthlyBarChart(khrMonths, 'KHR', lang(), { selectedMonth: ui.selectedMonth })}
+        </div>
+        <div class="curr-split-block">
+          <div class="section-curr-head">
+            <span class="badge badge-neutral">${escapeHtml(t('usdSection'))}</span>
+          </div>
+          ${C.renderMonthlyBarChart(usdMonths, 'USD', lang(), { selectedMonth: ui.selectedMonth })}
         </div>
       </section>
 
@@ -1581,8 +1616,8 @@
             <div class="form-group">
               <label for="tx-currency">${escapeHtml(t('currency'))}</label>
               <select id="tx-currency" class="select">
-                <option value="USD" ${draftCurr === 'USD' ? 'selected' : ''}>USD ($)</option>
                 <option value="KHR" ${draftCurr === 'KHR' ? 'selected' : ''}>KHR (៛)</option>
+                <option value="USD" ${draftCurr === 'USD' ? 'selected' : ''}>USD ($)</option>
               </select>
             </div>
           </div>
@@ -1806,22 +1841,22 @@
         <div style="font-size:0.78rem;color:var(--text-muted);">${escapeHtml(t('dualCurrencyHint'))}</div>
         <div class="form-row-2">
           <div class="form-group">
-            <label for="ob-spend-usd">${escapeHtml(t('spendingLimitUSD'))}</label>
-            <input id="ob-spend-usd" class="input" type="number" step="any" min="0" value="${getVal('overallLimitUSD', 'overallLimit', 'USD')}" placeholder="0" />
-          </div>
-          <div class="form-group">
             <label for="ob-spend-khr">${escapeHtml(t('spendingLimitKHR'))}</label>
             <input id="ob-spend-khr" class="input" type="number" step="100" min="0" value="${getVal('overallLimitKHR', 'overallLimit', 'KHR')}" placeholder="0" />
+          </div>
+          <div class="form-group">
+            <label for="ob-spend-usd">${escapeHtml(t('spendingLimitUSD'))}</label>
+            <input id="ob-spend-usd" class="input" type="number" step="any" min="0" value="${getVal('overallLimitUSD', 'overallLimit', 'USD')}" placeholder="0" />
           </div>
         </div>
         <div class="form-row-2">
           <div class="form-group">
-            <label for="ob-inc-usd">${escapeHtml(t('incomeGoalUSD'))}</label>
-            <input id="ob-inc-usd" class="input" type="number" step="any" min="0" value="${getVal('incomeGoalUSD', 'incomeGoal', 'USD')}" placeholder="0" />
-          </div>
-          <div class="form-group">
             <label for="ob-inc-khr">${escapeHtml(t('incomeGoalKHR'))}</label>
             <input id="ob-inc-khr" class="input" type="number" step="100" min="0" value="${getVal('incomeGoalKHR', 'incomeGoal', 'KHR')}" placeholder="0" />
+          </div>
+          <div class="form-group">
+            <label for="ob-inc-usd">${escapeHtml(t('incomeGoalUSD'))}</label>
+            <input id="ob-inc-usd" class="input" type="number" step="any" min="0" value="${getVal('incomeGoalUSD', 'incomeGoal', 'USD')}" placeholder="0" />
           </div>
         </div>
         <div class="modal-footer">
@@ -1892,8 +1927,8 @@
           <div class="form-group">
             <label for="cb-curr">${escapeHtml(t('currency'))}</label>
             <select id="cb-curr" class="select">
-              <option value="USD" ${selectedCurr === 'USD' ? 'selected' : ''}>USD ($)</option>
               <option value="KHR" ${selectedCurr === 'KHR' ? 'selected' : ''}>KHR (៛)</option>
+              <option value="USD" ${selectedCurr === 'USD' ? 'selected' : ''}>USD ($)</option>
             </select>
           </div>
         </div>
@@ -1985,8 +2020,8 @@
             <div class="form-group">
               <label for="rec-curr">${escapeHtml(t('currency'))}</label>
               <select id="rec-curr" class="select">
-                <option value="USD" ${(editing ? editing.currency : 'USD') === 'USD' ? 'selected' : ''}>USD ($)</option>
-                <option value="KHR" ${(editing ? editing.currency : 'USD') === 'KHR' ? 'selected' : ''}>KHR (៛)</option>
+                <option value="KHR" ${(editing ? editing.currency : 'KHR') === 'KHR' ? 'selected' : ''}>KHR (៛)</option>
+                <option value="USD" ${(editing ? editing.currency : 'KHR') === 'USD' ? 'selected' : ''}>USD ($)</option>
               </select>
             </div>
           </div>
@@ -2119,8 +2154,8 @@
             <div class="form-group">
               <label for="wal-curr">${escapeHtml(t('currency'))}</label>
               <select id="wal-curr" class="select">
-                <option value="USD" ${(!editing || editing.currency === 'USD') ? 'selected' : ''}>USD ($)</option>
-                <option value="KHR" ${editing && editing.currency === 'KHR' ? 'selected' : ''}>KHR (៛)</option>
+                <option value="KHR" ${(!editing || editing.currency === 'KHR') ? 'selected' : ''}>KHR (៛)</option>
+                <option value="USD" ${editing && editing.currency === 'USD' ? 'selected' : ''}>USD ($)</option>
               </select>
             </div>
           </div>
