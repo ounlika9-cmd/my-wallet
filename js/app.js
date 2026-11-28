@@ -4,6 +4,7 @@
   const E = window.WalletEngine;
   const I = window.WalletI18n;
   const C = window.WalletCharts;
+  const P = window.WalletPdf;
 
   const STORAGE_KEY = 'my_wallet_app_state_v2';
   let deferredInstallPrompt = null;
@@ -775,6 +776,14 @@
       </div>
     `;
 
+    const actionsBar = `
+      <div class="report-actions">
+        <button class="btn btn-primary btn-sm" data-action="download-pdf" type="button">📄 ${escapeHtml(t('downloadPdf'))}</button>
+        <button class="btn btn-secondary btn-sm" data-action="print-report" type="button">🖨️ ${escapeHtml(t('printReport'))}</button>
+        <button class="btn btn-secondary btn-sm" data-action="export-report-csv" type="button">📊 ${escapeHtml(t('exportCSV'))}</button>
+      </div>
+    `;
+
     if (ui.reportMode === 'monthly') {
       const mSum = E.getMonthlySummary(state, ui.selectedYear, ui.selectedMonth, 'USD');
       const usd = mSum.byCurrency.USD;
@@ -783,6 +792,7 @@
       return `
         ${seg}
         ${renderPeriodBar('month')}
+        ${actionsBar}
 
         <section class="kpi-grid-3">
           <div class="stat-box">
@@ -855,6 +865,7 @@
     return `
       ${seg}
       ${renderPeriodBar('year')}
+      ${actionsBar}
 
       <section class="kpi-grid-3">
         <div class="stat-box">
@@ -1842,7 +1853,7 @@
   }
 
   function downloadFile(filename, content, mimeType) {
-    const blob = new Blob([content], { type: mimeType });
+    const blob = content instanceof Blob ? content : new Blob([content], { type: mimeType });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -2013,6 +2024,41 @@
             search: ui.historySearch
           });
           downloadFile(`my-wallet-transactions-${ui.selectedYear}.csv`, csv, 'text/csv;charset=utf-8;');
+          return;
+        }
+        if (act === 'export-report-csv') {
+          const isYearly = ui.reportMode === 'yearly';
+          const csv = E.exportTransactionsCSV(state, {
+            year: ui.selectedYear,
+            month: isYearly ? undefined : ui.selectedMonth
+          });
+          const suffix = isYearly ? `${ui.selectedYear}` : `${ui.selectedYear}-${E.pad2(ui.selectedMonth)}`;
+          downloadFile(`my-wallet-report-${suffix}.csv`, csv, 'text/csv;charset=utf-8;');
+          return;
+        }
+        if (act === 'download-pdf') {
+          const isYearly = ui.reportMode === 'yearly';
+          const suffix = isYearly ? `${ui.selectedYear}` : `${ui.selectedYear}-${E.pad2(ui.selectedMonth)}`;
+          showToast(t('generatingPdf'));
+          P.generateReportPdfBlob(state, {
+            mode: ui.reportMode,
+            year: ui.selectedYear,
+            month: ui.selectedMonth
+          }).then((blob) => {
+            downloadFile(`my-wallet-report-${suffix}.pdf`, blob, 'application/pdf');
+            showToast(t('toastPdfReady'));
+          }).catch((err) => {
+            console.warn('PDF canvas generation fell back to print:', err);
+            window.print();
+          });
+          return;
+        }
+        if (act === 'print-report') {
+          const prevTitle = document.title;
+          const suffix = ui.reportMode === 'yearly' ? `${ui.selectedYear}` : `${ui.selectedYear}-${E.pad2(ui.selectedMonth)}`;
+          document.title = `my-wallet-report-${suffix}`;
+          window.print();
+          document.title = prevTitle;
           return;
         }
         if (act === 'jump-month') {

@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const Engine = require('../js/engine.js');
 const I18n = require('../js/i18n.js');
+const Pdf = require('../js/pdf.js');
 
 test('fresh empty state starts completely from zero', () => {
   const empty = Engine.createEmptyState({ language: 'km', displayCurrency: 'USD', exchangeRate: 4000 });
@@ -202,4 +203,18 @@ test('separated USD and KHR balances, summaries, and dual budgets keep currencie
   assert.equal(dualB.KHR.overallLimit, 20000);
   assert.equal(dualB.USD.categories[0].spent, 40);
   assert.equal(dualB.KHR.categories[0].spent, 5000);
+});
+
+test('PDF generator emits valid PDF 1.4 multi-page structure with xref and EOF', () => {
+  const fakeJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0xff, 0xd9]);
+  const bytes = Pdf.buildPdfFromJpegPages([
+    { width: 1240, height: 1754, jpegBytes: fakeJpeg },
+    { width: 1240, height: 1754, jpegBytes: fakeJpeg }
+  ]);
+  const text = Buffer.from(bytes).toString('latin1');
+  assert.ok(text.startsWith('%PDF-1.4\n'));
+  assert.ok(text.includes('/Count 2'));
+  assert.ok(text.includes('/Filter /DCTDecode'));
+  assert.ok(text.includes('xref\n0 9\n'));
+  assert.ok(text.trimEnd().endsWith('%%EOF'));
 });

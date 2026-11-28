@@ -1140,3 +1140,46 @@ button, input, select, textarea {
   box-shadow: var(--shadow-md);
   white-space: nowrap;
 }
+
+/* Report Actions */
+.report-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.report-actions .btn {
+  flex: 1;
+  min-width: 110px;
+}
+
+/* Print Layout */
+@media print {
+  body {
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+  .app-shell {
+    max-width: 100% !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+  }
+  .app-header,
+  .bottom-nav,
+  .report-actions,
+  .period-bar,
+  .segmented,
+  .pill-filters,
+  .modal-backdrop,
+  .toast {
+    display: none !important;
+  }
+  .main-content {
+    padding: 0 !important;
+  }
+  .card {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+}

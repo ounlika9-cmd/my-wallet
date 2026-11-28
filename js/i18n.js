@@ -167,7 +167,11 @@
       spendingLimitKHR: 'ដែនកំណត់ចំណាយ (៛)',
       incomeGoalUSD: 'គោលដៅចំណូល ($)',
       incomeGoalKHR: 'គោលដៅចំណូល (៛)',
-      dualCurrencyHint: 'ញែកប្រាក់ដុល្លារ ($) និងប្រាក់រៀល (៛) ដាច់ពីគ្នា'
+      dualCurrencyHint: 'ញែកប្រាក់ដុល្លារ ($) និងប្រាក់រៀល (៛) ដាច់ពីគ្នា',
+      downloadPdf: 'ទាញយក PDF',
+      printReport: 'បោះពុម្ព',
+      generatingPdf: 'កំពុងបង្កើតឯកសារ PDF...',
+      toastPdfReady: 'បានទាញយក PDF រួចរាល់'
     },
     en: {
       appName: 'My Wallet',
@@ -319,7 +323,11 @@
       spendingLimitKHR: 'Spending Limit (KHR ៛)',
       incomeGoalUSD: 'Income Goal (USD $)',
       incomeGoalKHR: 'Income Goal (KHR ៛)',
-      dualCurrencyHint: 'USD ($) and KHR (៛) are tracked separately'
+      dualCurrencyHint: 'USD ($) and KHR (៛) are tracked separately',
+      downloadPdf: 'Download PDF',
+      printReport: 'Print',
+      generatingPdf: 'Generating PDF...',
+      toastPdfReady: 'PDF downloaded'
     }
   };
 
