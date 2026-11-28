@@ -7,6 +7,7 @@ const Engine = require('../js/engine.js');
 const I18n = require('../js/i18n.js');
 const Charts = require('../js/charts.js');
 const Pdf = require('../js/pdf.js');
+const Auth = require('../js/auth.js');
 
 test('fresh empty state starts completely from zero', () => {
   const empty = Engine.createEmptyState({ language: 'km', displayCurrency: 'USD', exchangeRate: 4000 });
@@ -229,4 +230,59 @@ test('Charts support income-only and expense-only series modes', () => {
   assert.ok(yrIncSvg.includes('var(--income-color)'));
   assert.ok(!yrIncSvg.includes('var(--expense-color)'));
   assert.ok(dayIncSvg.includes('var(--income-color)'));
+});
+
+test('Auth isolates per-user balances, prevents duplicates, and persists session', async () => {
+  const map = new Map();
+  const memStorage = {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k)
+  };
+
+  assert.equal(Auth.restoreSession(memStorage, Engine), null);
+
+  const userA = await Auth.registerAccount(memStorage, Engine, {
+    displayName: 'Dara',
+    username: 'Dara01',
+    password: 'secret123',
+    initialUSD: 250,
+    initialKHR: 80000
+  });
+  assert.deepEqual(Engine.getSeparateNetBalances(userA.state), { USD: 250, KHR: 80000 });
+
+  // Session persists automatically on revisit
+  const restoredA = Auth.restoreSession(memStorage, Engine);
+  assert.equal(restoredA.account.username, 'dara01');
+  assert.deepEqual(Engine.getSeparateNetBalances(restoredA.state), { USD: 250, KHR: 80000 });
+
+  // Duplicate username rejected
+  await assert.rejects(
+    Auth.registerAccount(memStorage, Engine, { displayName: 'Dara2', username: 'dara01', password: 'abcd' }),
+    /ERR_USER_EXISTS/
+  );
+
+  // Logout hides session
+  Auth.logoutSession(memStorage);
+  assert.equal(Auth.restoreSession(memStorage, Engine), null);
+
+  // User B registers with completely isolated balances
+  const userB = await Auth.registerAccount(memStorage, Engine, {
+    displayName: 'Bopha',
+    username: 'bopha',
+    password: 'pass999',
+    initialUSD: 15,
+    initialKHR: 12000
+  });
+  assert.deepEqual(Engine.getSeparateNetBalances(userB.state), { USD: 15, KHR: 12000 });
+
+  // Wrong password rejected
+  await assert.rejects(
+    Auth.loginAccount(memStorage, Engine, { username: 'dara01', password: 'wrong' }),
+    /ERR_INVALID_CREDENTIALS/
+  );
+
+  // Logging back in as User A restores only User A's balances
+  const loggedInA = await Auth.loginAccount(memStorage, Engine, { username: 'dara01', password: 'secret123' });
+  assert.deepEqual(Engine.getSeparateNetBalances(loggedInA.state), { USD: 250, KHR: 80000 });
 });

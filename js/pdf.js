@@ -465,11 +465,12 @@
     const bannerColor = focus === 'income' ? '#059669' : (focus === 'expense' ? '#dc2626' : '#0f766e');
     const nowStr = new Date().toISOString().slice(0, 10);
     const sepBal = Engine.getSeparateNetBalances(state);
+    const ownerTag = opts.accountName ? `${opts.accountName} • ` : '';
 
     const doc = createDocContext(reportTitle, t('appName'));
 
     drawHeaderBanner(doc, {
-      appName: t('appName'),
+      appName: `${ownerTag}${t('appName')}`,
       reportTitle,
       bannerColor,
       generatedLine: `${t('date')}: ${nowStr}`,

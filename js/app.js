@@ -5,8 +5,8 @@
   const I = window.WalletI18n;
   const C = window.WalletCharts;
   const P = window.WalletPdf;
+  const A = window.WalletAuth;
 
-  const STORAGE_KEY = 'my_wallet_app_state_v2';
   let deferredInstallPrompt = null;
 
   const now = new Date();
@@ -26,43 +26,29 @@
     historySearch: ''
   };
 
-  let state = loadState();
+  let currentAccount = null;
+  let state = null;
   let toastTimer = null;
-
-  function loadState() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        return E.parseAndValidateBackup(raw);
-      }
-    } catch (err) {
-      console.warn('Could not load saved state, initializing empty state:', err);
-    }
-    const fresh = E.createEmptyState({
-      language: 'km',
-      displayCurrency: 'USD',
-      exchangeRate: E.DEFAULT_EXCHANGE_RATE,
-      theme: 'light'
-    });
-    try {
-      localStorage.removeItem('my_wallet_app_state_v1');
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh));
-    } catch (_) {
-      // Ignore storage quota errors
-    }
-    return fresh;
-  }
+  const authUi = {
+    mode: 'register',
+    lang: 'km',
+    error: ''
+  };
 
   function saveState() {
+    if (!currentAccount || !state) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      A.saveUserState(localStorage, currentAccount.id, state);
     } catch (err) {
-      console.warn('Failed to save state:', err);
+      console.warn('Failed to save user state:', err);
     }
   }
 
   function lang() {
-    return state.settings.language === 'en' ? 'en' : 'km';
+    if (state && state.settings) {
+      return state.settings.language === 'en' ? 'en' : 'km';
+    }
+    return authUi.lang === 'en' ? 'en' : 'km';
   }
 
   function t(key) {
@@ -99,8 +85,186 @@
   }
 
   function applyThemeAndLangAttributes() {
-    document.documentElement.setAttribute('data-theme', state.settings.theme === 'dark' ? 'dark' : 'light');
+    const activeTheme = state && state.settings ? state.settings.theme : 'light';
+    document.documentElement.setAttribute('data-theme', activeTheme === 'dark' ? 'dark' : 'light');
     document.documentElement.setAttribute('lang', lang());
+  }
+
+  function authErrorToMessage(code) {
+    const map = {
+      ERR_DISPLAY_NAME: 'errDisplayName',
+      ERR_USERNAME_SHORT: 'errUsernameShort',
+      ERR_PASSWORD_SHORT: 'errPasswordShort',
+      ERR_NEGATIVE_BALANCE: 'errNegativeBalance',
+      ERR_USER_EXISTS: 'errUserExists',
+      ERR_INVALID_CREDENTIALS: 'errInvalidCredentials',
+      ERR_WRONG_OLD_PASSWORD: 'errWrongOldPassword'
+    };
+    return t(map[code] || 'errInvalidCredentials');
+  }
+
+  function resetUiForSession() {
+    const n = new Date();
+    ui.activeTab = 'home';
+    ui.selectedYear = n.getFullYear();
+    ui.selectedMonth = n.getMonth() + 1;
+    ui.budgetMode = 'monthly';
+    ui.reportMode = 'monthly';
+    ui.reportFocus = 'all';
+    ui.reportCatType = 'expense';
+    ui.historyPeriod = 'month';
+    ui.historyType = 'all';
+    ui.historyCurrency = 'all';
+    ui.historyWalletId = 'all';
+    ui.historyCategoryId = 'all';
+    ui.historySearch = '';
+  }
+
+  function enterAuthenticatedApp(sessionResult) {
+    currentAccount = sessionResult.account;
+    state = sessionResult.state;
+    resetUiForSession();
+    document.getElementById('auth-screen').classList.add('hidden');
+    document.getElementById('auth-screen').innerHTML = '';
+    document.getElementById('app').classList.remove('hidden');
+    render();
+  }
+
+  function handleLogout() {
+    A.logoutSession(localStorage);
+    currentAccount = null;
+    state = null;
+    closeModal();
+    document.getElementById('main-content').innerHTML = '';
+    document.getElementById('app').classList.add('hidden');
+    authUi.mode = A.hasAnyAccount(localStorage) ? 'login' : 'register';
+    authUi.error = '';
+    renderAuthScreen();
+    showToast(t('toastLoggedOut'));
+  }
+
+  function renderAuthScreen() {
+    applyThemeAndLangAttributes();
+    const authEl = document.getElementById('auth-screen');
+    const appEl = document.getElementById('app');
+    appEl.classList.add('hidden');
+    authEl.classList.remove('hidden');
+
+    const isReg = authUi.mode !== 'login';
+    const errHtml = authUi.error ? `<div class="auth-error">${escapeHtml(authUi.error)}</div>` : '';
+
+    authEl.innerHTML = `
+      <div class="auth-card">
+        <div class="auth-head">
+          <div class="auth-brand">
+            <div class="auth-logo">
+              <img src="./icons/icon-192.png?v=8" alt="${escapeHtml(t('appName'))}" width="50" height="50" />
+            </div>
+            <div>
+              <h1 style="margin:0;font-size:1.08rem;font-weight:800;">${escapeHtml(t('appName'))}</h1>
+              <div style="font-size:0.75rem;color:var(--text-muted);">${escapeHtml(t('authTitle'))}</div>
+            </div>
+          </div>
+          <button id="btn-auth-lang" class="chip-btn" type="button">${lang() === 'km' ? 'ខ្មែរ' : 'EN'}</button>
+        </div>
+
+        <p style="margin:0;font-size:0.8rem;color:var(--text-secondary);line-height:1.45;">
+          🔒 ${escapeHtml(t('authSubtitle'))}
+        </p>
+
+        <div class="segmented">
+          <button class="seg-btn ${isReg ? 'active' : ''}" data-auth-tab="register" type="button">${escapeHtml(t('registerTab'))}</button>
+          <button class="seg-btn ${!isReg ? 'active' : ''}" data-auth-tab="login" type="button">${escapeHtml(t('loginTab'))}</button>
+        </div>
+
+        ${errHtml}
+
+        <form id="auth-form" class="form-stack">
+          ${isReg ? `
+            <div class="form-group">
+              <label for="auth-name">${escapeHtml(t('fullNameLabel'))}</label>
+              <input id="auth-name" class="input" type="text" required placeholder="${escapeHtml(t('fullNamePlaceholder'))}" />
+            </div>
+          ` : ''}
+
+          <div class="form-group">
+            <label for="auth-user">${escapeHtml(t('usernameLabel'))}</label>
+            <input id="auth-user" class="input" type="text" autocomplete="username" required placeholder="${escapeHtml(t('usernamePlaceholder'))}" />
+          </div>
+
+          <div class="form-group">
+            <label for="auth-pass">${escapeHtml(t('passwordLabel'))}</label>
+            <input id="auth-pass" class="input" type="password" autocomplete="${isReg ? 'new-password' : 'current-password'}" required placeholder="${escapeHtml(t('passwordPlaceholder'))}" />
+          </div>
+
+          ${isReg ? `
+            <div class="card" style="padding:11px;background:var(--bg-card-alt);">
+              <div style="font-size:0.78rem;font-weight:700;margin-bottom:8px;">💰 ${escapeHtml(t('startingBalancesTitle'))}</div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="auth-init-usd">${escapeHtml(t('startingUsdLabel'))}</label>
+                  <input id="auth-init-usd" class="input" type="number" step="any" min="0" value="0" placeholder="0" />
+                </div>
+                <div class="form-group">
+                  <label for="auth-init-khr">${escapeHtml(t('startingKhrLabel'))}</label>
+                  <input id="auth-init-khr" class="input" type="number" step="100" min="0" value="0" placeholder="0" />
+                </div>
+              </div>
+            </div>
+          ` : ''}
+
+          <button class="btn btn-primary" type="submit" style="padding:12px;">
+            ${escapeHtml(isReg ? t('registerSubmitBtn') : t('loginSubmitBtn'))}
+          </button>
+        </form>
+
+        <p class="auth-note">${escapeHtml(t('authRememberNote'))}</p>
+      </div>
+    `;
+
+    document.getElementById('btn-auth-lang').addEventListener('click', () => {
+      authUi.lang = authUi.lang === 'km' ? 'en' : 'km';
+      authUi.error = '';
+      renderAuthScreen();
+    });
+
+    authEl.querySelectorAll('[data-auth-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        authUi.mode = btn.getAttribute('data-auth-tab');
+        authUi.error = '';
+        renderAuthScreen();
+      });
+    });
+
+    document.getElementById('auth-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      authUi.error = '';
+      const username = document.getElementById('auth-user').value;
+      const password = document.getElementById('auth-pass').value;
+      try {
+        if (isReg) {
+          const displayName = document.getElementById('auth-name').value;
+          const initialUSD = Number(document.getElementById('auth-init-usd').value) || 0;
+          const initialKHR = Number(document.getElementById('auth-init-khr').value) || 0;
+          const res = await A.registerAccount(localStorage, E, {
+            displayName,
+            username,
+            password,
+            initialUSD,
+            initialKHR,
+            language: authUi.lang,
+            theme: 'light'
+          });
+          enterAuthenticatedApp(res);
+        } else {
+          const res = await A.loginAccount(localStorage, E, { username, password });
+          enterAuthenticatedApp(res);
+        }
+      } catch (err) {
+        authUi.error = authErrorToMessage(err && err.message);
+        renderAuthScreen();
+      }
+    });
   }
 
   function shiftMonth(delta) {
@@ -124,9 +288,10 @@
   }
 
   function updateChrome() {
+    if (!state || !currentAccount) return;
     applyThemeAndLangAttributes();
     document.getElementById('header-title').textContent = t('appName');
-    document.getElementById('header-subtitle').textContent = t('appSubtitle');
+    document.getElementById('header-subtitle').textContent = `👤 ${currentAccount.displayName} · ${t('appSubtitle')}`;
     document.getElementById('btn-toggle-lang').textContent = lang() === 'km' ? 'ខ្មែរ' : 'EN';
     document.getElementById('btn-toggle-theme').textContent = state.settings.theme === 'dark' ? '☀️' : '🌙';
     document.getElementById('lbl-install-short').textContent = t('installBtn');
@@ -1953,6 +2118,24 @@
       </div>
 
       <div class="form-stack">
+        <div class="card" style="padding:12px;background:var(--bg-card-alt);display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div>
+              <div style="font-weight:800;font-size:0.9rem;">👤 ${escapeHtml(currentAccount ? currentAccount.displayName : '')}</div>
+              <div style="font-size:0.74rem;color:var(--text-muted);">@${escapeHtml(currentAccount ? currentAccount.username : '')} · ${escapeHtml(t('accountSection'))}</div>
+            </div>
+            <button id="btn-logout" class="btn btn-danger btn-sm" type="button">🚪 ${escapeHtml(t('logoutBtn'))}</button>
+          </div>
+          <form id="change-pass-form" class="form-stack" style="gap:7px;">
+            <div style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);">🔒 ${escapeHtml(t('changePasswordTitle'))}</div>
+            <div class="form-row-2">
+              <input id="cp-old" class="input" type="password" required placeholder="${escapeHtml(t('oldPasswordLabel'))}" />
+              <input id="cp-new" class="input" type="password" required placeholder="${escapeHtml(t('newPasswordLabel'))}" />
+            </div>
+            <button class="btn btn-secondary btn-sm" type="submit">${escapeHtml(t('updatePasswordBtn'))}</button>
+          </form>
+        </div>
+
         <div class="setting-row">
           <span style="font-weight:700;font-size:0.86rem;">🌐 ${escapeHtml(t('language'))}</span>
           <div class="pill-filters">
@@ -2005,6 +2188,25 @@
         </div>
       </div>
     `);
+
+    document.getElementById('btn-logout').addEventListener('click', handleLogout);
+
+    document.getElementById('change-pass-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await A.changePassword(
+          localStorage,
+          currentAccount.id,
+          document.getElementById('cp-old').value,
+          document.getElementById('cp-new').value
+        );
+        document.getElementById('cp-old').value = '';
+        document.getElementById('cp-new').value = '';
+        showToast(t('toastPasswordUpdated'));
+      } catch (err) {
+        showToast(authErrorToMessage(err && err.message));
+      }
+    });
 
     document.querySelectorAll('[data-set-lang]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -2285,7 +2487,8 @@
             mode: ui.reportMode,
             focus: ui.reportFocus,
             year: ui.selectedYear,
-            month: ui.selectedMonth
+            month: ui.selectedMonth,
+            accountName: currentAccount ? currentAccount.displayName : ''
           }).then((blob) => {
             downloadFile(`my-wallet-${prefix}-${suffix}.pdf`, blob, 'application/pdf');
             showToast(t('toastPdfReady'));
@@ -2365,5 +2568,11 @@
 
   bindEvents();
   registerServiceWorker();
-  render();
+  const restoredSession = A.restoreSession(localStorage, E);
+  if (restoredSession) {
+    enterAuthenticatedApp(restoredSession);
+  } else {
+    authUi.mode = A.hasAnyAccount(localStorage) ? 'login' : 'register';
+    renderAuthScreen();
+  }
 })();
