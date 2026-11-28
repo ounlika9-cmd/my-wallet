@@ -693,7 +693,7 @@
 
     return `
       <section class="hero-card khmer-hero-card">
-        <img class="hero-goddess-art" src="./icons/khmer-apsara.png?v=16" alt="" aria-hidden="true" />
+        <img class="hero-goddess-art" src="./icons/khmer-apsara.png?v=17" alt="" aria-hidden="true" />
         <div class="hero-top">
           <div class="hero-profile-row">
             <button id="btn-hero-avatar" class="hero-avatar-btn" data-action="pick-avatar" type="button" title="${escapeHtml(t(currentAccount && currentAccount.avatar ? 'changePhoto' : 'uploadPhoto'))}" aria-label="${escapeHtml(t(currentAccount && currentAccount.avatar ? 'changePhoto' : 'uploadPhoto'))}">

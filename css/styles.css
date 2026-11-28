@@ -399,7 +399,7 @@ button, input, select, textarea {
   color: #ffffff;
   border: 1.5px solid #a8d6ff;
   border-radius: var(--radius-lg);
-  padding: 18px;
+  padding: 16px 14px;
   box-shadow: inset 0 0 0 3px rgba(215, 238, 255, 0.25), 0 12px 30px rgba(20, 74, 140, 0.22);
   position: relative;
   overflow: hidden;
@@ -407,17 +407,16 @@ button, input, select, textarea {
 
 .hero-goddess-art {
   position: absolute;
-  top: -2px;
-  right: -4px;
-  width: 192px;
-  height: 224px;
-  object-fit: cover;
-  object-position: right top;
+  top: 4px;
+  right: 4px;
+  height: calc(100% - 6px);
+  width: auto;
+  max-width: 124px;
+  object-fit: contain;
+  object-position: right bottom;
   pointer-events: none;
-  z-index: 1;
-  opacity: 0.96;
-  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 62%, rgba(0, 0, 0, 0) 98%);
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 62%, rgba(0, 0, 0, 0) 98%);
+  z-index: 4;
+  filter: drop-shadow(0 4px 12px rgba(10, 42, 86, 0.3));
 }
 
 .hero-card::after {
@@ -437,7 +436,7 @@ button, input, select, textarea {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  padding-right: 108px;
+  padding-right: 110px;
   position: relative;
   z-index: 2;
 }
@@ -563,8 +562,9 @@ button, input, select, textarea {
 .hero-dual-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin: 10px 0 12px;
+  gap: 8px;
+  margin: 10px 0 10px;
+  padding-right: 112px;
   position: relative;
   z-index: 2;
 }
@@ -572,23 +572,26 @@ button, input, select, textarea {
 .hero-curr-box {
   background-image: var(--kbach-corners-bg), linear-gradient(160deg, rgba(18, 82, 160, 0.72) 0%, rgba(11, 56, 118, 0.84) 100%);
   background-position: var(--kbach-corners-pos), 0 0;
-  background-size: 18px 18px, 18px 18px, 18px 18px, 18px 18px, 100% 100%;
+  background-size: 16px 16px, 16px 16px, 16px 16px, 16px 16px, 100% 100%;
   background-repeat: no-repeat;
   border: 1px solid rgba(205, 232, 255, 0.78);
   border-radius: 14px;
-  padding: 11px 13px;
+  padding: 9px 10px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .hero-curr-tag {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   color: #e3f2ff;
   font-weight: 700;
   margin-bottom: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .hero-curr-val {
-  font-size: 1.24rem;
+  font-size: clamp(0.92rem, 3.6vw, 1.14rem);
   font-weight: 800;
   color: #ffffff;
   text-shadow: 0 1px 3px rgba(10, 42, 82, 0.35);
@@ -638,6 +641,7 @@ button, input, select, textarea {
   gap: 8px;
   overflow-x: auto;
   padding-bottom: 4px;
+  margin-right: 110px;
   scrollbar-width: none;
   position: relative;
   z-index: 2;
@@ -649,14 +653,14 @@ button, input, select, textarea {
 
 .wallet-pill {
   flex: 0 0 auto;
-  min-width: 132px;
+  min-width: 116px;
   background-image: var(--kbach-corners-bg), linear-gradient(160deg, rgba(18, 82, 160, 0.72) 0%, rgba(11, 56, 118, 0.84) 100%);
   background-position: var(--kbach-corners-pos), 0 0;
-  background-size: 16px 16px, 16px 16px, 16px 16px, 16px 16px, 100% 100%;
+  background-size: 15px 15px, 15px 15px, 15px 15px, 15px 15px, 100% 100%;
   background-repeat: no-repeat;
   border: 1px solid rgba(205, 232, 255, 0.75);
   border-radius: 14px;
-  padding: 10px 13px;
+  padding: 8px 11px;
   text-align: left;
   color: #ffffff;
   cursor: pointer;
@@ -665,31 +669,31 @@ button, input, select, textarea {
 .wallet-pill-top {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.75rem;
+  gap: 5px;
+  font-size: 0.72rem;
   color: #e3f2ff;
 }
 
 .wallet-pill-bal {
-  margin-top: 4px;
-  font-size: 0.92rem;
+  margin-top: 3px;
+  font-size: 0.88rem;
   font-weight: 700;
 }
 
 .wallet-pill-add {
   flex: 0 0 auto;
-  min-width: 96px;
+  min-width: 88px;
   border-radius: 14px;
   border: 1px dashed rgba(205, 232, 255, 0.85);
   background-color: rgba(24, 82, 158, 0.42);
   background-image: var(--kbach-corners-bg);
   background-position: var(--kbach-corners-pos);
-  background-size: 16px 16px;
+  background-size: 15px 15px;
   background-repeat: no-repeat;
   color: #f0f8ff;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  padding: 10px 14px;
+  padding: 8px 11px;
   cursor: pointer;
 }
 
