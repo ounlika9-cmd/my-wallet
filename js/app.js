@@ -276,11 +276,10 @@
 
     authEl.innerHTML = `
       <div class="auth-card khmer-ornate-card">
-        ${renderKbachCorners()}
         <div class="auth-head">
           <div class="auth-brand">
             <div class="auth-logo">
-              <img src="./icons/khmer-crest.png?v=12" alt="${escapeHtml(t('appName'))}" width="50" height="50" />
+              <img src="./icons/khmer-crest.png?v=13" alt="${escapeHtml(t('appName'))}" width="50" height="50" />
             </div>
             <div>
               <h1 style="margin:0;font-size:1.08rem;font-weight:800;">${escapeHtml(t('appName'))}</h1>
@@ -457,18 +456,6 @@
     `;
   }
 
-  function renderKbachCorners() {
-    const cornerSvg = (pos) => `
-      <svg class="kbach-corner ${pos}" viewBox="0 0 40 40" aria-hidden="true">
-        <path fill="none" stroke="#e4b756" stroke-width="1.6" d="M2,22 L2,5 Q2,2 5,2 L22,2"/>
-        <path fill="#f2cf78" d="M4,4 C10,4 14,6 18,9 C13,8 9,8 7,10 C11,10 15,12 17,15 C12,13 9,13 7,16 C6,13 5,9 4,4 Z"/>
-        <circle cx="24" cy="4" r="1.4" fill="#f2cf78"/>
-        <circle cx="4" cy="24" r="1.4" fill="#f2cf78"/>
-      </svg>
-    `;
-    return `${cornerSvg('tl')}${cornerSvg('tr')}${cornerSvg('bl')}${cornerSvg('br')}`;
-  }
-
   function renderPeriodBar(mode) {
     const label = mode === 'year'
       ? `${ui.selectedYear}`
@@ -643,8 +630,7 @@
 
     return `
       <section class="hero-card khmer-hero-card">
-        ${renderKbachCorners()}
-        <img class="hero-goddess-art" src="./icons/khmer-apsara.jpg?v=12" alt="" aria-hidden="true" />
+        <img class="hero-goddess-art" src="./icons/khmer-apsara.jpg?v=13" alt="" aria-hidden="true" />
         <div class="hero-top">
           <div class="hero-profile-row">
             <button id="btn-hero-avatar" class="hero-avatar-btn" data-action="pick-avatar" type="button" title="${escapeHtml(t(currentAccount && currentAccount.avatar ? 'changePhoto' : 'uploadPhoto'))}" aria-label="${escapeHtml(t(currentAccount && currentAccount.avatar ? 'changePhoto' : 'uploadPhoto'))}">
