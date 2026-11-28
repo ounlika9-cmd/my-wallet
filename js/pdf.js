@@ -271,13 +271,13 @@
 
     // Separate wallet net balances strip
     const stripH = 74;
-    fillRoundRect(ctx, MARGIN, doc.y, CONTENT_W, stripH, 14, '#fcf8f0', '#dec183');
-    ctx.fillStyle = '#6b4c2f';
+    fillRoundRect(ctx, MARGIN, doc.y, CONTENT_W, stripH, 14, '#f0f7ff', '#9ec8f2');
+    ctx.fillStyle = '#2a5382';
     ctx.font = `600 17px ${FONT_FAMILY}`;
     ctx.fillText(opts.balanceLabel, MARGIN + 20, doc.y + 28);
 
     ctx.font = `800 22px ${FONT_FAMILY}`;
-    ctx.fillStyle = '#241215';
+    ctx.fillStyle = '#0d2b4e';
     ctx.fillText(`${opts.sepBalKHR}   |   ${opts.sepBalUSD}`, MARGIN + 20, doc.y + 56);
 
     doc.y += stripH + 24;
@@ -292,8 +292,8 @@
 
     cards.forEach((c, idx) => {
       const x = MARGIN + idx * (cardW + gap);
-      fillRoundRect(ctx, x, doc.y, cardW, cardH, 16, '#fcf8f0', '#dec183');
-      ctx.fillStyle = '#6b4c2f';
+      fillRoundRect(ctx, x, doc.y, cardW, cardH, 16, '#f0f7ff', '#9ec8f2');
+      ctx.fillStyle = '#4f77a3';
       ctx.font = `600 18px ${FONT_FAMILY}`;
       ctx.fillText(c.label, x + 18, doc.y + 34);
 
@@ -411,8 +411,8 @@
         drawHeader();
       }
       const ctx = doc.ctx;
-      const bg = row.isTotal ? '#fdf5e6' : (idx % 2 === 1 ? '#fcf8f0' : '#ffffff');
-      fillRoundRect(ctx, MARGIN, doc.y, CONTENT_W, rowHeight, 6, bg, row.isTotal ? '#d4a64a' : '#ecd9b2');
+      const bg = row.isTotal ? '#e6f2ff' : (idx % 2 === 1 ? '#f5faff' : '#ffffff');
+      fillRoundRect(ctx, MARGIN, doc.y, CONTENT_W, rowHeight, 6, bg, row.isTotal ? '#59aaf5' : '#cce2f8');
 
       columns.forEach((col) => {
         const cell = row.cells[col.key];
@@ -462,7 +462,7 @@
     else if (focus === 'expense') titleKey = mode === 'yearly' ? 'yearlyExpenseReport' : 'monthlyExpenseReport';
 
     const reportTitle = `${t(titleKey)} — ${periodText}`;
-    const bannerColor = focus === 'income' ? '#065f46' : (focus === 'expense' ? '#8b1729' : '#6e101f');
+    const bannerColor = focus === 'income' ? '#059669' : (focus === 'expense' ? '#e11d48' : '#2575d6');
     const nowStr = new Date().toISOString().slice(0, 10);
     const sepBal = Engine.getSeparateNetBalances(state);
     const ownerTag = opts.accountName ? `${opts.accountName} • ` : '';

@@ -6,8 +6,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f6efe2",
-  "theme_color": "#5b0e1a",
+  "background_color": "#edf6ff",
+  "theme_color": "#3182e0",
   "icons": [
     {
       "src": "./icons/khmer-crest.png",
