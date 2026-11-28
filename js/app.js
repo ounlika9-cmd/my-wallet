@@ -342,7 +342,7 @@
         <div class="auth-head">
           <div class="auth-brand">
             <div class="auth-logo">
-              <img src="./icons/khmer-crest.png?v=13" alt="${escapeHtml(t('appName'))}" width="50" height="50" />
+              <img src="./icons/khmer-crest.png?v=20" alt="${escapeHtml(t('appName'))}" width="50" height="50" />
             </div>
             <div>
               <h1 style="margin:0;font-size:1.08rem;font-weight:800;">${escapeHtml(t('appName'))}</h1>

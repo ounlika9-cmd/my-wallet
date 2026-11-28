@@ -1,17 +1,17 @@
-const CACHE_NAME = 'my-wallet-pwa-v19';
+const CACHE_NAME = 'my-wallet-pwa-v20';
 const ASSETS = [
   './',
   './index.html',
-  './manifest.webmanifest?v=16',
+  './manifest.webmanifest?v=20',
   './css/styles.css?v=19',
   './js/i18n.js?v=14',
   './js/engine.js?v=14',
   './js/auth.js?v=14',
   './js/charts.js?v=14',
-  './js/pdf.js?v=15',
-  './js/app.js?v=19',
-  './icons/khmer-crest.png?v=14',
-  './icons/khmer-crest-512.png',
+  './js/pdf.js?v=20',
+  './js/app.js?v=20',
+  './icons/khmer-crest.png?v=20',
+  './icons/khmer-crest-512.png?v=20',
   './icons/khmer-apsara.png?v=17',
   './icons/corner-tl.png?v=13',
   './icons/corner-tr.png?v=13',
