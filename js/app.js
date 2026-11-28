@@ -660,16 +660,11 @@
     const sepBal = E.getSeparateNetBalances(state);
     const walletBalances = E.getWalletBalances(state);
     const mSum = E.getMonthlySummary(state, ui.selectedYear, ui.selectedMonth, 'USD');
-    const ySum = E.getYearlySummary(state, ui.selectedYear, 'USD');
     const mDualBudget = E.getDualBudgetProgress(state, ui.selectedYear, ui.selectedMonth, false);
-    const yDualBudget = E.getDualBudgetProgress(state, ui.selectedYear, ui.selectedMonth, true);
     const pendingRec = E.getPendingRecurringForMonth(state, ui.selectedYear, ui.selectedMonth);
-    const recentTxs = E.filterTransactions(state, { year: ui.selectedYear, month: ui.selectedMonth }).slice(0, 6);
 
     const mUsd = mSum.byCurrency.USD;
     const mKhr = mSum.byCurrency.KHR;
-    const yUsd = ySum.byCurrency.USD;
-    const yKhr = ySum.byCurrency.KHR;
 
     const walletPillsHtml = walletBalances.map((entry) => `
       <button class="wallet-pill" data-action="open-wallets" type="button">
@@ -750,48 +745,6 @@
           <button class="panel-quick-btn quick-all" data-action="goto-monthly-combined" type="button">📊 ${escapeHtml(t('combinedAnalysisPanel'))}</button>
         </div>
         ${renderDualBudgetSummaryBlocks(mDualBudget, t('monthlyBudget'))}
-      </section>
-
-      <section class="card">
-        <div class="card-header">
-          <h2 class="card-title">🗓️ ${escapeHtml(t('yearlyOverview'))} — ${ui.selectedYear}</h2>
-          <button class="link-btn" data-action="goto-yearly-report" type="button">${escapeHtml(t('reportsYearly'))} ›</button>
-        </div>
-        <div class="kpi-grid-3">
-          <div class="stat-box stat-box-clickable" data-action="goto-yearly-income" role="button" tabindex="0">
-            <div class="stat-label">↗ ${escapeHtml(t('yearlyIncome'))} ›</div>
-            ${renderDualValStack(yUsd.income, yKhr.income, 'income')}
-          </div>
-          <div class="stat-box stat-box-clickable is-expense" data-action="goto-yearly-expense" role="button" tabindex="0">
-            <div class="stat-label">↘ ${escapeHtml(t('yearlyExpense'))} ›</div>
-            ${renderDualValStack(yUsd.expense, yKhr.expense, 'expense')}
-          </div>
-          <div class="stat-box stat-box-clickable is-combined" data-action="goto-yearly-report" role="button" tabindex="0">
-            <div class="stat-label">💰 ${escapeHtml(t('netBalance'))} ›</div>
-            ${renderDualValStack(yUsd.net, yKhr.net, 'signed')}
-          </div>
-        </div>
-        <div class="panel-quick-strip">
-          <button class="panel-quick-btn quick-inc" data-action="goto-yearly-income" type="button">↗ ${escapeHtml(t('incomePanel'))}</button>
-          <button class="panel-quick-btn quick-exp" data-action="goto-yearly-expense" type="button">↘ ${escapeHtml(t('expensePanel'))}</button>
-          <button class="panel-quick-btn quick-all" data-action="goto-yearly-report" type="button">📊 ${escapeHtml(t('combinedAnalysisPanel'))}</button>
-        </div>
-        ${(yDualBudget.USD.overallLimit > 0 || yDualBudget.KHR.overallLimit > 0) ? renderDualBudgetSummaryBlocks(yDualBudget, t('yearlyBudget')) : ''}
-      </section>
-
-      <section class="card">
-        <div class="card-header">
-          <h2 class="card-title">🧾 ${escapeHtml(t('recentTransactions'))}</h2>
-          <button class="link-btn" data-action="goto-history" type="button">${escapeHtml(t('viewAll'))} ›</button>
-        </div>
-        ${recentTxs.length > 0
-          ? `<div class="tx-list">${recentTxs.map(renderTxItem).join('')}</div>`
-          : `<div class="empty-state">
-              <div class="empty-state-icon">📝</div>
-              <div style="font-weight:700;margin-bottom:4px;">${escapeHtml(t('noTransactions'))}</div>
-              <div style="font-size:0.8rem;">${escapeHtml(t('addFirstTx'))}</div>
-            </div>`
-        }
       </section>
     `;
   }
@@ -2622,13 +2575,9 @@
         if (act === 'open-wallets') return openWalletsModal(null);
         if (act === 'add-wallet') return openWalletsModal('NEW');
         if (act === 'goto-budgets') { ui.activeTab = 'budgets'; return render(); }
-        if (act === 'goto-history') { ui.activeTab = 'history'; return render(); }
-        if (act === 'goto-yearly-report') { ui.activeTab = 'reports'; ui.reportMode = 'yearly'; ui.reportFocus = 'all'; return render(); }
         if (act === 'goto-monthly-combined') { ui.activeTab = 'reports'; ui.reportMode = 'monthly'; ui.reportFocus = 'all'; return render(); }
         if (act === 'goto-monthly-income') { ui.activeTab = 'reports'; ui.reportMode = 'monthly'; ui.reportFocus = 'income'; return render(); }
         if (act === 'goto-monthly-expense') { ui.activeTab = 'reports'; ui.reportMode = 'monthly'; ui.reportFocus = 'expense'; return render(); }
-        if (act === 'goto-yearly-income') { ui.activeTab = 'reports'; ui.reportMode = 'yearly'; ui.reportFocus = 'income'; return render(); }
-        if (act === 'goto-yearly-expense') { ui.activeTab = 'reports'; ui.reportMode = 'yearly'; ui.reportFocus = 'expense'; return render(); }
         if (act === 'add-income-tx') return openTransactionModal(null, 'income');
         if (act === 'add-expense-tx') return openTransactionModal(null, 'expense');
         if (act === 'edit-tx') return openTransactionModal(target.getAttribute('data-id'));
