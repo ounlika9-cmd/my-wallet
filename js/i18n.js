@@ -222,7 +222,8 @@
       errInvalidCredentials: 'ឈ្មោះគណនី ឬលេខសម្ងាត់មិនត្រឹមត្រូវទេ',
       errWrongOldPassword: 'លេខសម្ងាត់ចាស់មិនត្រឹមត្រូវទេ',
       toastPasswordUpdated: 'បានផ្លាស់ប្តូរលេខសម្ងាត់ជោគជ័យ',
-      toastLoggedOut: 'បានចាកចេញពីគណនីរួចរាល់'
+      toastLoggedOut: 'បានចាកចេញពីគណនីរួចរាល់',
+      greetingPrefix: 'សួរស្តី'
     },
     en: {
       appName: 'My Wallet',
@@ -429,7 +430,8 @@
       errInvalidCredentials: 'Invalid username or password',
       errWrongOldPassword: 'Current password is incorrect',
       toastPasswordUpdated: 'Password updated successfully',
-      toastLoggedOut: 'Logged out safely'
+      toastLoggedOut: 'Logged out safely',
+      greetingPrefix: 'Hello'
     }
   };
 

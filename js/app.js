@@ -475,7 +475,10 @@
     return `
       <section class="hero-card">
         <div class="hero-top">
-          <div class="hero-label">${escapeHtml(t('totalBalance'))}</div>
+          <div>
+            <div class="hero-greeting">👋 ${escapeHtml(t('greetingPrefix'))} ${escapeHtml(currentAccount ? currentAccount.displayName : '')}</div>
+            <div class="hero-label">${escapeHtml(t('totalBalance'))}</div>
+          </div>
           <button class="hero-rate-pill" data-action="edit-rate" type="button">
             $1 = ${Number(state.settings.exchangeRate).toLocaleString('en-US')} ៛
           </button>

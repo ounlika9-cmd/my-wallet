@@ -395,6 +395,14 @@ button, input, select, textarea {
   gap: 8px;
 }
 
+.hero-greeting {
+  font-size: 1.06rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin-bottom: 2px;
+  line-height: 1.3;
+}
+
 .hero-label {
   font-size: 0.8rem;
   opacity: 0.86;
