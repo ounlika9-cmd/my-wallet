@@ -2465,8 +2465,27 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function lockMobileViewport() {
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach((evt) => {
+      document.addEventListener(evt, (e) => {
+        e.preventDefault();
+      }, { passive: false });
+    });
+    document.addEventListener('touchstart', (e) => {
+      if (e.touches && e.touches.length > 1) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+    document.addEventListener('touchmove', (e) => {
+      if ((e.touches && e.touches.length > 1) || (typeof e.scale === 'number' && e.scale !== 1)) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+  }
+
   // ---------- Global Event Delegation ----------
   function bindEvents() {
+    lockMobileViewport();
     document.querySelectorAll('.nav-item').forEach((btn) => {
       btn.addEventListener('click', () => {
         ui.activeTab = btn.getAttribute('data-tab');
