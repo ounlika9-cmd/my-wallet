@@ -1,14 +1,14 @@
-const CACHE_NAME = 'my-wallet-pwa-v3';
+const CACHE_NAME = 'my-wallet-pwa-v4';
 const ASSETS = [
   './',
   './index.html',
-  './manifest.webmanifest',
-  './css/styles.css',
-  './js/i18n.js',
-  './js/engine.js',
-  './js/charts.js',
-  './js/app.js',
-  './icons/icon-192.png',
+  './manifest.webmanifest?v=4',
+  './css/styles.css?v=4',
+  './js/i18n.js?v=4',
+  './js/engine.js?v=4',
+  './js/charts.js?v=4',
+  './js/app.js?v=4',
+  './icons/icon-192.png?v=4',
   './icons/icon-512.png'
 ];
 
@@ -32,7 +32,7 @@ self.addEventListener('fetch', (event) => {
   if (reqUrl.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-store' })
       .then((response) => {
         if (response && response.status === 200 && response.type === 'basic') {
           const clone = response.clone();
