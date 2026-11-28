@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const Engine = require('../js/engine.js');
 const I18n = require('../js/i18n.js');
+const Charts = require('../js/charts.js');
 const Pdf = require('../js/pdf.js');
 
 test('fresh empty state starts completely from zero', () => {
@@ -217,4 +218,15 @@ test('PDF generator emits valid PDF 1.4 multi-page structure with xref and EOF',
   assert.ok(text.includes('/Filter /DCTDecode'));
   assert.ok(text.includes('xref\n0 9\n'));
   assert.ok(text.trimEnd().endsWith('%%EOF'));
+});
+
+test('Charts support income-only and expense-only series modes', () => {
+  const demo = Engine.createDemoState(2026, 11);
+  const ySum = Engine.getYearlySummary(demo, 2026, 'USD');
+  const mSum = Engine.getMonthlySummary(demo, 2026, 11, 'USD');
+  const yrIncSvg = Charts.renderMonthlyBarChart(ySum.months, 'USD', 'km', { seriesMode: 'income' });
+  const dayIncSvg = Charts.renderDailyBarChart(mSum.byCurrency.USD.dailyTotals, 'USD', 'km', { field: 'income' });
+  assert.ok(yrIncSvg.includes('var(--income-color)'));
+  assert.ok(!yrIncSvg.includes('var(--expense-color)'));
+  assert.ok(dayIncSvg.includes('var(--income-color)'));
 });

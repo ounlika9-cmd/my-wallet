@@ -228,7 +228,7 @@
   function drawHeaderBanner(doc, opts) {
     const ctx = doc.ctx;
     const bannerH = 148;
-    fillRoundRect(ctx, MARGIN, doc.y, CONTENT_W, bannerH, 20, '#0f766e', null);
+    fillRoundRect(ctx, MARGIN, doc.y, CONTENT_W, bannerH, 20, opts.bannerColor || '#0f766e', null);
 
     // Logo
     const logoX = MARGIN + 24;
@@ -445,6 +445,7 @@
     const I18n = globalScope.WalletI18n;
     const opts = options || {};
     const mode = opts.mode === 'yearly' ? 'yearly' : 'monthly';
+    const focus = opts.focus === 'income' ? 'income' : (opts.focus === 'expense' ? 'expense' : 'all');
     const year = opts.year;
     const month = opts.month;
     const lang = state.settings.language === 'en' ? 'en' : 'km';
@@ -456,9 +457,12 @@
     const logoImg = await loadLogoImage('./icons/icon-192.png');
 
     const periodText = mode === 'yearly' ? String(year) : I18n.getMonthLabel(lang, month, year);
-    const reportTitle = mode === 'yearly'
-      ? `${t('reportsYearly')} — ${periodText}`
-      : `${t('reportsMonthly')} — ${periodText}`;
+    let titleKey = mode === 'yearly' ? 'reportsYearly' : 'reportsMonthly';
+    if (focus === 'income') titleKey = mode === 'yearly' ? 'yearlyIncomeReport' : 'monthlyIncomeReport';
+    else if (focus === 'expense') titleKey = mode === 'yearly' ? 'yearlyExpenseReport' : 'monthlyExpenseReport';
+
+    const reportTitle = `${t(titleKey)} — ${periodText}`;
+    const bannerColor = focus === 'income' ? '#059669' : (focus === 'expense' ? '#dc2626' : '#0f766e');
     const nowStr = new Date().toISOString().slice(0, 10);
     const sepBal = Engine.getSeparateNetBalances(state);
 
@@ -467,6 +471,7 @@
     drawHeaderBanner(doc, {
       appName: t('appName'),
       reportTitle,
+      bannerColor,
       generatedLine: `${t('date')}: ${nowStr}`,
       balanceLabel: `${t('totalBalance')} (${t('usdBalance')} / ${t('khrBalance')})`,
       sepBalUSD: Engine.formatMoney(sepBal.USD, 'USD'),
@@ -478,41 +483,80 @@
       const mSum = Engine.getMonthlySummary(state, year, month, 'USD');
       const usd = mSum.byCurrency.USD;
       const khr = mSum.byCurrency.KHR;
+      const txs = Engine.filterTransactions(state, {
+        year,
+        month,
+        type: focus === 'all' ? 'all' : focus
+      });
 
-      drawKpiRow(doc, [
-        {
-          label: t('monthlyIncome'),
-          usdVal: Engine.formatMoney(usd.income, 'USD'),
-          khrVal: Engine.formatMoney(khr.income, 'KHR'),
-          usdColor: '#059669',
-          khrColor: '#059669'
-        },
-        {
-          label: t('monthlyExpense'),
-          usdVal: Engine.formatMoney(usd.expense, 'USD'),
-          khrVal: Engine.formatMoney(khr.expense, 'KHR'),
-          usdColor: '#dc2626',
-          khrColor: '#dc2626'
-        },
-        {
-          label: t('netBalance'),
-          usdVal: Engine.formatMoney(usd.net, 'USD'),
-          khrVal: Engine.formatMoney(khr.net, 'KHR'),
-          usdColor: usd.net >= 0 ? '#059669' : '#dc2626',
-          khrColor: khr.net >= 0 ? '#059669' : '#dc2626'
-        }
-      ]);
+      if (focus === 'all') {
+        drawKpiRow(doc, [
+          {
+            label: t('monthlyIncome'),
+            usdVal: Engine.formatMoney(usd.income, 'USD'),
+            khrVal: Engine.formatMoney(khr.income, 'KHR'),
+            usdColor: '#059669',
+            khrColor: '#059669'
+          },
+          {
+            label: t('monthlyExpense'),
+            usdVal: Engine.formatMoney(usd.expense, 'USD'),
+            khrVal: Engine.formatMoney(khr.expense, 'KHR'),
+            usdColor: '#dc2626',
+            khrColor: '#dc2626'
+          },
+          {
+            label: t('netBalance'),
+            usdVal: Engine.formatMoney(usd.net, 'USD'),
+            khrVal: Engine.formatMoney(khr.net, 'KHR'),
+            usdColor: usd.net >= 0 ? '#059669' : '#dc2626',
+            khrColor: khr.net >= 0 ? '#059669' : '#dc2626'
+          }
+        ]);
 
-      drawSectionTitle(doc, `${t('categoryBreakdown')} — ${t('expense')}`);
-      drawCategoryBlock(doc, t('usdSection'), usd.categoryTotals.expense, usd.expense, 'USD', state.categories, lang, I18n, Engine);
-      drawCategoryBlock(doc, t('khrSection'), khr.categoryTotals.expense, khr.expense, 'KHR', state.categories, lang, I18n, Engine);
+        drawSectionTitle(doc, `${t('categoryBreakdown')} — ${t('expense')}`);
+        drawCategoryBlock(doc, t('usdSection'), usd.categoryTotals.expense, usd.expense, 'USD', state.categories, lang, I18n, Engine);
+        drawCategoryBlock(doc, t('khrSection'), khr.categoryTotals.expense, khr.expense, 'KHR', state.categories, lang, I18n, Engine);
 
-      drawSectionTitle(doc, `${t('categoryBreakdown')} — ${t('income')}`);
-      drawCategoryBlock(doc, t('usdSection'), usd.categoryTotals.income, usd.income, 'USD', state.categories, lang, I18n, Engine);
-      drawCategoryBlock(doc, t('khrSection'), khr.categoryTotals.income, khr.income, 'KHR', state.categories, lang, I18n, Engine);
+        drawSectionTitle(doc, `${t('categoryBreakdown')} — ${t('income')}`);
+        drawCategoryBlock(doc, t('usdSection'), usd.categoryTotals.income, usd.income, 'USD', state.categories, lang, I18n, Engine);
+        drawCategoryBlock(doc, t('khrSection'), khr.categoryTotals.income, khr.income, 'KHR', state.categories, lang, I18n, Engine);
+      } else {
+        const isInc = focus === 'income';
+        const valUSD = isInc ? usd.income : usd.expense;
+        const valKHR = isInc ? khr.income : khr.expense;
+        const clr = isInc ? '#059669' : '#dc2626';
+        drawKpiRow(doc, [
+          {
+            label: `${t(isInc ? 'monthlyIncome' : 'monthlyExpense')} ($)`,
+            usdVal: Engine.formatMoney(valUSD, 'USD'),
+            khrVal: t('usdBalance'),
+            usdColor: clr,
+            khrColor: '#64748b'
+          },
+          {
+            label: `${t(isInc ? 'monthlyIncome' : 'monthlyExpense')} (៛)`,
+            usdVal: Engine.formatMoney(valKHR, 'KHR'),
+            khrVal: t('khrBalance'),
+            usdColor: clr,
+            khrColor: '#64748b'
+          },
+          {
+            label: t(isInc ? 'incomeTransactions' : 'expenseTransactions'),
+            usdVal: String(txs.length),
+            khrVal: periodText,
+            usdColor: '#0f172a',
+            khrColor: '#64748b'
+          }
+        ]);
 
-      const txs = Engine.filterTransactions(state, { year, month });
-      drawSectionTitle(doc, `${t('recentTransactions')} (${txs.length})`);
+        drawSectionTitle(doc, `${t('categoryBreakdown')} — ${t(isInc ? 'income' : 'expense')}`);
+        drawCategoryBlock(doc, t('usdSection'), usd.categoryTotals[focus], valUSD, 'USD', state.categories, lang, I18n, Engine);
+        drawCategoryBlock(doc, t('khrSection'), khr.categoryTotals[focus], valKHR, 'KHR', state.categories, lang, I18n, Engine);
+      }
+
+      const listTitle = focus === 'income' ? t('incomeTransactions') : (focus === 'expense' ? t('expenseTransactions') : t('recentTransactions'));
+      drawSectionTitle(doc, `${listTitle} (${txs.length})`);
       if (txs.length > 0) {
         const cols = [
           { key: 'date', label: t('date'), x: MARGIN, w: 145 },
@@ -544,85 +588,149 @@
       const yUsd = ySum.byCurrency.USD;
       const yKhr = ySum.byCurrency.KHR;
 
-      drawKpiRow(doc, [
-        {
-          label: t('yearlyIncome'),
-          usdVal: Engine.formatMoney(yUsd.income, 'USD'),
-          khrVal: Engine.formatMoney(yKhr.income, 'KHR'),
-          usdColor: '#059669',
-          khrColor: '#059669'
-        },
-        {
-          label: t('yearlyExpense'),
-          usdVal: Engine.formatMoney(yUsd.expense, 'USD'),
-          khrVal: Engine.formatMoney(yKhr.expense, 'KHR'),
-          usdColor: '#dc2626',
-          khrColor: '#dc2626'
-        },
-        {
-          label: t('netBalance'),
-          usdVal: Engine.formatMoney(yUsd.net, 'USD'),
-          khrVal: Engine.formatMoney(yKhr.net, 'KHR'),
-          usdColor: yUsd.net >= 0 ? '#059669' : '#dc2626',
-          khrColor: yKhr.net >= 0 ? '#059669' : '#dc2626'
-        }
-      ]);
+      if (focus === 'all') {
+        drawKpiRow(doc, [
+          {
+            label: t('yearlyIncome'),
+            usdVal: Engine.formatMoney(yUsd.income, 'USD'),
+            khrVal: Engine.formatMoney(yKhr.income, 'KHR'),
+            usdColor: '#059669',
+            khrColor: '#059669'
+          },
+          {
+            label: t('yearlyExpense'),
+            usdVal: Engine.formatMoney(yUsd.expense, 'USD'),
+            khrVal: Engine.formatMoney(yKhr.expense, 'KHR'),
+            usdColor: '#dc2626',
+            khrColor: '#dc2626'
+          },
+          {
+            label: t('netBalance'),
+            usdVal: Engine.formatMoney(yUsd.net, 'USD'),
+            khrVal: Engine.formatMoney(yKhr.net, 'KHR'),
+            usdColor: yUsd.net >= 0 ? '#059669' : '#dc2626',
+            khrColor: yKhr.net >= 0 ? '#059669' : '#dc2626'
+          }
+        ]);
 
-      drawSectionTitle(doc, `${t('monthlyTable')} (${year})`);
-      const cols = [
-        { key: 'month', label: t('monthCol'), x: MARGIN, w: 222 },
-        { key: 'income', label: t('income'), x: MARGIN + 222, w: 295, align: 'right' },
-        { key: 'expense', label: t('expense'), x: MARGIN + 517, w: 295, align: 'right' },
-        { key: 'net', label: t('netBalance'), x: MARGIN + 812, w: 300, align: 'right' }
-      ];
-      const rows = ySum.months.map((m) => {
-        const mu = m.byCurrency.USD;
-        const mk = m.byCurrency.KHR;
-        return {
+        drawSectionTitle(doc, `${t('monthlyTable')} (${year})`);
+        const cols = [
+          { key: 'month', label: t('monthCol'), x: MARGIN, w: 222 },
+          { key: 'income', label: t('income'), x: MARGIN + 222, w: 295, align: 'right' },
+          { key: 'expense', label: t('expense'), x: MARGIN + 517, w: 295, align: 'right' },
+          { key: 'net', label: t('netBalance'), x: MARGIN + 812, w: 300, align: 'right' }
+        ];
+        const rows = ySum.months.map((m) => {
+          const mu = m.byCurrency.USD;
+          const mk = m.byCurrency.KHR;
+          return {
+            cells: {
+              month: { text: I18n.getMonthLabel(lang, m.month), bold: true },
+              income: [
+                { text: Engine.formatMoney(mu.income, 'USD'), color: '#059669' },
+                { text: Engine.formatMoney(mk.income, 'KHR'), color: '#059669' }
+              ],
+              expense: [
+                { text: Engine.formatMoney(mu.expense, 'USD'), color: '#dc2626' },
+                { text: Engine.formatMoney(mk.expense, 'KHR'), color: '#dc2626' }
+              ],
+              net: [
+                { text: Engine.formatMoney(mu.net, 'USD'), color: mu.net >= 0 ? '#059669' : '#dc2626' },
+                { text: Engine.formatMoney(mk.net, 'KHR'), color: mk.net >= 0 ? '#059669' : '#dc2626' }
+              ]
+            }
+          };
+        });
+        rows.push({
+          isTotal: true,
           cells: {
-            month: { text: I18n.getMonthLabel(lang, m.month), bold: true },
+            month: { text: `${year}`, bold: true },
             income: [
-              { text: Engine.formatMoney(mu.income, 'USD'), color: '#059669' },
-              { text: Engine.formatMoney(mk.income, 'KHR'), color: '#059669' }
+              { text: Engine.formatMoney(yUsd.income, 'USD'), color: '#059669' },
+              { text: Engine.formatMoney(yKhr.income, 'KHR'), color: '#059669' }
             ],
             expense: [
-              { text: Engine.formatMoney(mu.expense, 'USD'), color: '#dc2626' },
-              { text: Engine.formatMoney(mk.expense, 'KHR'), color: '#dc2626' }
+              { text: Engine.formatMoney(yUsd.expense, 'USD'), color: '#dc2626' },
+              { text: Engine.formatMoney(yKhr.expense, 'KHR'), color: '#dc2626' }
             ],
             net: [
-              { text: Engine.formatMoney(mu.net, 'USD'), color: mu.net >= 0 ? '#059669' : '#dc2626' },
-              { text: Engine.formatMoney(mk.net, 'KHR'), color: mk.net >= 0 ? '#059669' : '#dc2626' }
+              { text: Engine.formatMoney(yUsd.net, 'USD'), color: yUsd.net >= 0 ? '#059669' : '#dc2626' },
+              { text: Engine.formatMoney(yKhr.net, 'KHR'), color: yKhr.net >= 0 ? '#059669' : '#dc2626' }
             ]
           }
-        };
-      });
-      rows.push({
-        isTotal: true,
-        cells: {
-          month: { text: `${year}`, bold: true },
-          income: [
-            { text: Engine.formatMoney(yUsd.income, 'USD'), color: '#059669' },
-            { text: Engine.formatMoney(yKhr.income, 'KHR'), color: '#059669' }
-          ],
-          expense: [
-            { text: Engine.formatMoney(yUsd.expense, 'USD'), color: '#dc2626' },
-            { text: Engine.formatMoney(yKhr.expense, 'KHR'), color: '#dc2626' }
-          ],
-          net: [
-            { text: Engine.formatMoney(yUsd.net, 'USD'), color: yUsd.net >= 0 ? '#059669' : '#dc2626' },
-            { text: Engine.formatMoney(yKhr.net, 'KHR'), color: yKhr.net >= 0 ? '#059669' : '#dc2626' }
-          ]
-        }
-      });
-      drawTable(doc, cols, rows, 56);
+        });
+        drawTable(doc, cols, rows, 56);
 
-      drawSectionTitle(doc, `${t('categoryBreakdown')} — ${t('expense')}`);
-      drawCategoryBlock(doc, t('usdSection'), yUsd.categoryTotals.expense, yUsd.expense, 'USD', state.categories, lang, I18n, Engine);
-      drawCategoryBlock(doc, t('khrSection'), yKhr.categoryTotals.expense, yKhr.expense, 'KHR', state.categories, lang, I18n, Engine);
+        drawSectionTitle(doc, `${t('categoryBreakdown')} — ${t('expense')}`);
+        drawCategoryBlock(doc, t('usdSection'), yUsd.categoryTotals.expense, yUsd.expense, 'USD', state.categories, lang, I18n, Engine);
+        drawCategoryBlock(doc, t('khrSection'), yKhr.categoryTotals.expense, yKhr.expense, 'KHR', state.categories, lang, I18n, Engine);
 
-      drawSectionTitle(doc, `${t('categoryBreakdown')} — ${t('income')}`);
-      drawCategoryBlock(doc, t('usdSection'), yUsd.categoryTotals.income, yUsd.income, 'USD', state.categories, lang, I18n, Engine);
-      drawCategoryBlock(doc, t('khrSection'), yKhr.categoryTotals.income, yKhr.income, 'KHR', state.categories, lang, I18n, Engine);
+        drawSectionTitle(doc, `${t('categoryBreakdown')} — ${t('income')}`);
+        drawCategoryBlock(doc, t('usdSection'), yUsd.categoryTotals.income, yUsd.income, 'USD', state.categories, lang, I18n, Engine);
+        drawCategoryBlock(doc, t('khrSection'), yKhr.categoryTotals.income, yKhr.income, 'KHR', state.categories, lang, I18n, Engine);
+      } else {
+        const isInc = focus === 'income';
+        const valUSD = isInc ? yUsd.income : yUsd.expense;
+        const valKHR = isInc ? yKhr.income : yKhr.expense;
+        const avgUSD = isInc ? yUsd.avgMonthlyIncome : yUsd.avgMonthlyExpense;
+        const avgKHR = isInc ? yKhr.avgMonthlyIncome : yKhr.avgMonthlyExpense;
+        const clr = isInc ? '#059669' : '#dc2626';
+
+        drawKpiRow(doc, [
+          {
+            label: `${t(isInc ? 'yearlyIncome' : 'yearlyExpense')} ($)`,
+            usdVal: Engine.formatMoney(valUSD, 'USD'),
+            khrVal: t('usdBalance'),
+            usdColor: clr,
+            khrColor: '#64748b'
+          },
+          {
+            label: `${t(isInc ? 'yearlyIncome' : 'yearlyExpense')} (៛)`,
+            usdVal: Engine.formatMoney(valKHR, 'KHR'),
+            khrVal: t('khrBalance'),
+            usdColor: clr,
+            khrColor: '#64748b'
+          },
+          {
+            label: t(isInc ? 'avgMonthlyIncome' : 'avgMonthlyExpense'),
+            usdVal: Engine.formatMoney(avgUSD, 'USD'),
+            khrVal: Engine.formatMoney(avgKHR, 'KHR'),
+            usdColor: clr,
+            khrColor: clr
+          }
+        ]);
+
+        drawSectionTitle(doc, `${t('monthlyTable')} — ${t(isInc ? 'income' : 'expense')} (${year})`);
+        const cols = [
+          { key: 'month', label: t('monthCol'), x: MARGIN, w: 340 },
+          { key: 'usd', label: t('usdBalance'), x: MARGIN + 340, w: 386, align: 'right' },
+          { key: 'khr', label: t('khrBalance'), x: MARGIN + 726, w: 386, align: 'right' }
+        ];
+        const rows = ySum.months.map((m) => {
+          const mu = m.byCurrency.USD[focus];
+          const mk = m.byCurrency.KHR[focus];
+          return {
+            cells: {
+              month: { text: I18n.getMonthLabel(lang, m.month), bold: true },
+              usd: { text: Engine.formatMoney(mu, 'USD'), color: clr, bold: true },
+              khr: { text: Engine.formatMoney(mk, 'KHR'), color: clr, bold: true }
+            }
+          };
+        });
+        rows.push({
+          isTotal: true,
+          cells: {
+            month: { text: `${year}`, bold: true },
+            usd: { text: Engine.formatMoney(valUSD, 'USD'), color: clr, bold: true },
+            khr: { text: Engine.formatMoney(valKHR, 'KHR'), color: clr, bold: true }
+          }
+        });
+        drawTable(doc, cols, rows, 42);
+
+        drawSectionTitle(doc, `${t('categoryBreakdown')} — ${t(isInc ? 'income' : 'expense')}`);
+        drawCategoryBlock(doc, t('usdSection'), yUsd.categoryTotals[focus], valUSD, 'USD', state.categories, lang, I18n, Engine);
+        drawCategoryBlock(doc, t('khrSection'), yKhr.categoryTotals[focus], valKHR, 'KHR', state.categories, lang, I18n, Engine);
+      }
     }
 
     finalizeFooters(doc.pages, t('appName'));

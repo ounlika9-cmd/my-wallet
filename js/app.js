@@ -16,6 +16,7 @@
     selectedMonth: now.getMonth() + 1,
     budgetMode: 'monthly',
     reportMode: 'monthly',
+    reportFocus: 'all',
     reportCatType: 'expense',
     historyPeriod: 'month',
     historyType: 'all',
@@ -339,18 +340,23 @@
           <button class="link-btn" data-action="goto-budgets" type="button">${escapeHtml(t('navBudgets'))} ›</button>
         </div>
         <div class="kpi-grid-3">
-          <div class="stat-box">
-            <div class="stat-label">↗ ${escapeHtml(t('income'))}</div>
+          <div class="stat-box stat-box-clickable" data-action="goto-monthly-income" role="button" tabindex="0">
+            <div class="stat-label">↗ ${escapeHtml(t('income'))} ›</div>
             ${renderDualValStack(mUsd.income, mKhr.income, 'income')}
           </div>
-          <div class="stat-box">
-            <div class="stat-label">↘ ${escapeHtml(t('expense'))}</div>
+          <div class="stat-box stat-box-clickable is-expense" data-action="goto-monthly-expense" role="button" tabindex="0">
+            <div class="stat-label">↘ ${escapeHtml(t('expense'))} ›</div>
             ${renderDualValStack(mUsd.expense, mKhr.expense, 'expense')}
           </div>
-          <div class="stat-box">
-            <div class="stat-label">💰 ${escapeHtml(t('netBalance'))}</div>
+          <div class="stat-box stat-box-clickable is-combined" data-action="goto-monthly-combined" role="button" tabindex="0">
+            <div class="stat-label">💰 ${escapeHtml(t('netBalance'))} ›</div>
             ${renderDualValStack(mUsd.net, mKhr.net, 'signed')}
           </div>
+        </div>
+        <div class="panel-quick-strip">
+          <button class="panel-quick-btn quick-inc" data-action="goto-monthly-income" type="button">↗ ${escapeHtml(t('incomePanel'))}</button>
+          <button class="panel-quick-btn quick-exp" data-action="goto-monthly-expense" type="button">↘ ${escapeHtml(t('expensePanel'))}</button>
+          <button class="panel-quick-btn quick-all" data-action="goto-monthly-combined" type="button">📊 ${escapeHtml(t('combinedAnalysisPanel'))}</button>
         </div>
         ${renderDualBudgetSummaryBlocks(mDualBudget, t('monthlyBudget'))}
       </section>
@@ -361,18 +367,23 @@
           <button class="link-btn" data-action="goto-yearly-report" type="button">${escapeHtml(t('reportsYearly'))} ›</button>
         </div>
         <div class="kpi-grid-3">
-          <div class="stat-box">
-            <div class="stat-label">↗ ${escapeHtml(t('yearlyIncome'))}</div>
+          <div class="stat-box stat-box-clickable" data-action="goto-yearly-income" role="button" tabindex="0">
+            <div class="stat-label">↗ ${escapeHtml(t('yearlyIncome'))} ›</div>
             ${renderDualValStack(yUsd.income, yKhr.income, 'income')}
           </div>
-          <div class="stat-box">
-            <div class="stat-label">↘ ${escapeHtml(t('yearlyExpense'))}</div>
+          <div class="stat-box stat-box-clickable is-expense" data-action="goto-yearly-expense" role="button" tabindex="0">
+            <div class="stat-label">↘ ${escapeHtml(t('yearlyExpense'))} ›</div>
             ${renderDualValStack(yUsd.expense, yKhr.expense, 'expense')}
           </div>
-          <div class="stat-box">
-            <div class="stat-label">💰 ${escapeHtml(t('netBalance'))}</div>
+          <div class="stat-box stat-box-clickable is-combined" data-action="goto-yearly-report" role="button" tabindex="0">
+            <div class="stat-label">💰 ${escapeHtml(t('netBalance'))} ›</div>
             ${renderDualValStack(yUsd.net, yKhr.net, 'signed')}
           </div>
+        </div>
+        <div class="panel-quick-strip">
+          <button class="panel-quick-btn quick-inc" data-action="goto-yearly-income" type="button">↗ ${escapeHtml(t('incomePanel'))}</button>
+          <button class="panel-quick-btn quick-exp" data-action="goto-yearly-expense" type="button">↘ ${escapeHtml(t('expensePanel'))}</button>
+          <button class="panel-quick-btn quick-all" data-action="goto-yearly-report" type="button">📊 ${escapeHtml(t('combinedAnalysisPanel'))}</button>
         </div>
         ${(yDualBudget.USD.overallLimit > 0 || yDualBudget.KHR.overallLimit > 0) ? renderDualBudgetSummaryBlocks(yDualBudget, t('yearlyBudget')) : ''}
       </section>
@@ -702,7 +713,8 @@
     `;
   }
 
-  function renderCategoryBreakdownForCurrency(catMap, total, curr) {
+  function renderCategoryBreakdownForCurrency(catMap, total, curr, fixedType) {
+    const activeType = fixedType || ui.reportCatType;
     const items = Object.keys(catMap)
       .map((catId) => {
         const cat = state.categories.find((c) => c.id === catId) || { id: catId, icon: '🧾', color: '#64748b', nameKm: catId, nameEn: catId };
@@ -716,7 +728,7 @@
       .filter((x) => x.amount > 0)
       .sort((a, b) => b.amount - a.amount);
 
-    const centerText = `${curr === 'USD' ? '$' : '៛'} ${ui.reportCatType === 'income' ? t('income') : t('expense')}`;
+    const centerText = `${curr === 'USD' ? '$' : '៛'} ${activeType === 'income' ? t('income') : t('expense')}`;
     const donutSvg = C.renderCategoryDonut(items, total, curr, centerText);
     const legendHtml = items.length > 0
       ? items.map((item) => {
@@ -747,23 +759,75 @@
     `;
   }
 
-  function renderDualCategoryBreakdownCard(usdData, khrData) {
-    const usdMap = ui.reportCatType === 'income' ? usdData.categoryTotals.income : usdData.categoryTotals.expense;
-    const usdTotal = ui.reportCatType === 'income' ? usdData.income : usdData.expense;
-    const khrMap = ui.reportCatType === 'income' ? khrData.categoryTotals.income : khrData.categoryTotals.expense;
-    const khrTotal = ui.reportCatType === 'income' ? khrData.income : khrData.expense;
+  function renderDualCategoryBreakdownCard(usdData, khrData, fixedType) {
+    const activeType = fixedType || ui.reportCatType;
+    const usdMap = activeType === 'income' ? usdData.categoryTotals.income : usdData.categoryTotals.expense;
+    const usdTotal = activeType === 'income' ? usdData.income : usdData.expense;
+    const khrMap = activeType === 'income' ? khrData.categoryTotals.income : khrData.categoryTotals.expense;
+    const khrTotal = activeType === 'income' ? khrData.income : khrData.expense;
+
+    const toggleHtml = fixedType
+      ? ''
+      : `<div class="pill-filters">
+          <button class="filter-pill ${ui.reportCatType === 'expense' ? 'active' : ''}" data-action="report-cat-type" data-val="expense" type="button">${escapeHtml(t('expense'))}</button>
+          <button class="filter-pill ${ui.reportCatType === 'income' ? 'active' : ''}" data-action="report-cat-type" data-val="income" type="button">${escapeHtml(t('income'))}</button>
+        </div>`;
 
     return `
       <section class="card">
         <div class="card-header">
           <h2 class="card-title">🍩 ${escapeHtml(t('categoryBreakdown'))} ($ &amp; ៛)</h2>
-          <div class="pill-filters">
-            <button class="filter-pill ${ui.reportCatType === 'expense' ? 'active' : ''}" data-action="report-cat-type" data-val="expense" type="button">${escapeHtml(t('expense'))}</button>
-            <button class="filter-pill ${ui.reportCatType === 'income' ? 'active' : ''}" data-action="report-cat-type" data-val="income" type="button">${escapeHtml(t('income'))}</button>
+          ${toggleHtml}
+        </div>
+        ${renderCategoryBreakdownForCurrency(usdMap, usdTotal, 'USD', activeType)}
+        ${renderCategoryBreakdownForCurrency(khrMap, khrTotal, 'KHR', activeType)}
+      </section>
+    `;
+  }
+
+  function renderCombinedComparisonCard(usd, khr) {
+    const renderBlock = (data, curr) => {
+      const maxVal = Math.max(data.income, data.expense, 1);
+      const incPct = (data.income / maxVal) * 100;
+      const expPct = (data.expense / maxVal) * 100;
+      const ratio = data.income > 0 ? Math.round((data.expense / data.income) * 1000) / 10 : (data.expense > 0 ? 100 : 0);
+      return `
+        <div class="curr-split-block">
+          <div class="section-curr-head">
+            <span class="badge badge-neutral">${escapeHtml(curr === 'USD' ? t('usdSection') : t('khrSection'))}</span>
+            <span style="font-size:0.76rem;color:var(--text-muted);">
+              ${escapeHtml(t('savingsRate'))}: <strong>${data.savingsRate}%</strong> · ${escapeHtml(t('expenseRatio'))}: <strong>${ratio}%</strong>
+            </span>
+          </div>
+          <div class="progress-wrap" style="margin-top:4px;">
+            <div class="progress-meta">
+              <span class="text-income" style="font-weight:700;">↗ ${escapeHtml(t('income'))}</span>
+              <span class="text-income" style="font-weight:800;">${escapeHtml(fmt(data.income, curr))}</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill fill-safe" style="width:${data.income > 0 ? Math.max(2, incPct) : 0}%"></div>
+            </div>
+          </div>
+          <div class="progress-wrap" style="margin-top:8px;">
+            <div class="progress-meta">
+              <span class="text-expense" style="font-weight:700;">↘ ${escapeHtml(t('expense'))}</span>
+              <span class="text-expense" style="font-weight:800;">${escapeHtml(fmt(data.expense, curr))}</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill fill-over" style="width:${data.expense > 0 ? Math.max(2, expPct) : 0}%"></div>
+            </div>
           </div>
         </div>
-        ${renderCategoryBreakdownForCurrency(usdMap, usdTotal, 'USD')}
-        ${renderCategoryBreakdownForCurrency(khrMap, khrTotal, 'KHR')}
+      `;
+    };
+
+    return `
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">⚖️ ${escapeHtml(t('combinedCompareTitle'))} ($ &amp; ៛)</h2>
+        </div>
+        ${renderBlock(usd, 'USD')}
+        ${renderBlock(khr, 'KHR')}
       </section>
     `;
   }
@@ -776,9 +840,24 @@
       </div>
     `;
 
+    const focusTabs = `
+      <div class="segmented">
+        <button class="seg-btn ${ui.reportFocus === 'income' ? 'active' : ''}" data-action="report-focus" data-val="income" type="button">↗ ${escapeHtml(t('incomePanel'))}</button>
+        <button class="seg-btn ${ui.reportFocus === 'expense' ? 'active' : ''}" data-action="report-focus" data-val="expense" type="button">↘ ${escapeHtml(t('expensePanel'))}</button>
+        <button class="seg-btn ${ui.reportFocus === 'all' ? 'active' : ''}" data-action="report-focus" data-val="all" type="button">📊 ${escapeHtml(t('combinedAnalysisPanel'))}</button>
+      </div>
+    `;
+
+    const pdfBtnLabel = ui.reportFocus === 'income'
+      ? t('downloadIncomePdf')
+      : (ui.reportFocus === 'expense' ? t('downloadExpensePdf') : t('downloadPdf'));
+    const pdfBtnClass = ui.reportFocus === 'income'
+      ? 'btn-income'
+      : (ui.reportFocus === 'expense' ? 'btn-danger' : 'btn-primary');
+
     const actionsBar = `
       <div class="report-actions">
-        <button class="btn btn-primary btn-sm" data-action="download-pdf" type="button">📄 ${escapeHtml(t('downloadPdf'))}</button>
+        <button class="btn ${pdfBtnClass} btn-sm" data-action="download-pdf" type="button">📄 ${escapeHtml(pdfBtnLabel)}</button>
         <button class="btn btn-secondary btn-sm" data-action="print-report" type="button">🖨️ ${escapeHtml(t('printReport'))}</button>
         <button class="btn btn-secondary btn-sm" data-action="export-report-csv" type="button">📊 ${escapeHtml(t('exportCSV'))}</button>
       </div>
@@ -789,18 +868,82 @@
       const usd = mSum.byCurrency.USD;
       const khr = mSum.byCurrency.KHR;
 
+      if (ui.reportFocus !== 'all') {
+        const isInc = ui.reportFocus === 'income';
+        const valUSD = isInc ? usd.income : usd.expense;
+        const valKHR = isInc ? khr.income : khr.expense;
+        const valClass = isInc ? 'text-income' : 'text-expense';
+        const txs = E.filterTransactions(state, { year: ui.selectedYear, month: ui.selectedMonth, type: ui.reportFocus });
+
+        return `
+          ${seg}
+          ${renderPeriodBar('month')}
+          ${focusTabs}
+          ${actionsBar}
+
+          <section class="kpi-grid-3">
+            <div class="stat-box">
+              <div class="stat-label">${escapeHtml(t('usdBalance'))}</div>
+              <div class="stat-val ${valClass}">${escapeHtml(fmt(valUSD, 'USD'))}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">${escapeHtml(t('khrBalance'))}</div>
+              <div class="stat-val ${valClass}">${escapeHtml(fmt(valKHR, 'KHR'))}</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">${escapeHtml(t(isInc ? 'incomeTransactions' : 'expenseTransactions'))}</div>
+              <div class="stat-val">${txs.length}</div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">${isInc ? '📈' : '📉'} ${escapeHtml(t(isInc ? 'dailyIncome' : 'dailySpending'))} ($ &amp; ៛)</h2>
+            </div>
+            <div class="curr-split-block">
+              <div class="section-curr-head">
+                <span class="badge badge-neutral">${escapeHtml(t('usdSection'))}</span>
+                <span class="${valClass}" style="font-weight:700;font-size:0.82rem;">${escapeHtml(fmt(valUSD, 'USD'))}</span>
+              </div>
+              ${C.renderDailyBarChart(usd.dailyTotals, 'USD', lang(), { field: ui.reportFocus })}
+            </div>
+            <div class="curr-split-block">
+              <div class="section-curr-head">
+                <span class="badge badge-neutral">${escapeHtml(t('khrSection'))}</span>
+                <span class="${valClass}" style="font-weight:700;font-size:0.82rem;">${escapeHtml(fmt(valKHR, 'KHR'))}</span>
+              </div>
+              ${C.renderDailyBarChart(khr.dailyTotals, 'KHR', lang(), { field: ui.reportFocus })}
+            </div>
+          </section>
+
+          ${renderDualCategoryBreakdownCard(usd, khr, ui.reportFocus)}
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">🧾 ${escapeHtml(t(isInc ? 'incomeTransactions' : 'expenseTransactions'))} (${txs.length})</h2>
+              <button class="btn ${isInc ? 'btn-income' : 'btn-danger'} btn-sm" data-action="${isInc ? 'add-income-tx' : 'add-expense-tx'}" type="button">＋ ${escapeHtml(t(isInc ? 'addIncomeBtn' : 'addExpenseBtn'))}</button>
+            </div>
+            ${txs.length > 0
+              ? `<div class="tx-list">${txs.map(renderTxItem).join('')}</div>`
+              : `<div class="empty-state"><div>${escapeHtml(t('noTransactions'))}</div></div>`
+            }
+          </section>
+        `;
+      }
+
       return `
         ${seg}
         ${renderPeriodBar('month')}
+        ${focusTabs}
         ${actionsBar}
 
         <section class="kpi-grid-3">
-          <div class="stat-box">
-            <div class="stat-label">${escapeHtml(t('monthlyIncome'))}</div>
+          <div class="stat-box stat-box-clickable" data-action="report-focus" data-val="income">
+            <div class="stat-label">↗ ${escapeHtml(t('monthlyIncome'))} ›</div>
             ${renderDualValStack(usd.income, khr.income, 'income')}
           </div>
-          <div class="stat-box">
-            <div class="stat-label">${escapeHtml(t('monthlyExpense'))}</div>
+          <div class="stat-box stat-box-clickable is-expense" data-action="report-focus" data-val="expense">
+            <div class="stat-label">↘ ${escapeHtml(t('monthlyExpense'))} ›</div>
             ${renderDualValStack(usd.expense, khr.expense, 'expense')}
           </div>
           <div class="stat-box">
@@ -808,6 +951,8 @@
             ${renderDualValStack(usd.net, khr.net, 'signed')}
           </div>
         </section>
+
+        ${renderCombinedComparisonCard(usd, khr)}
 
         <section class="card">
           <div class="card-header">
@@ -818,14 +963,14 @@
               <span class="badge badge-neutral">${escapeHtml(t('usdSection'))}</span>
               <span class="text-expense" style="font-weight:700;font-size:0.82rem;">${escapeHtml(fmt(usd.expense, 'USD'))}</span>
             </div>
-            ${C.renderDailyBarChart(usd.dailyTotals, 'USD', lang())}
+            ${C.renderDailyBarChart(usd.dailyTotals, 'USD', lang(), { field: 'expense' })}
           </div>
           <div class="curr-split-block">
             <div class="section-curr-head">
               <span class="badge badge-neutral">${escapeHtml(t('khrSection'))}</span>
               <span class="text-expense" style="font-weight:700;font-size:0.82rem;">${escapeHtml(fmt(khr.expense, 'KHR'))}</span>
             </div>
-            ${C.renderDailyBarChart(khr.dailyTotals, 'KHR', lang())}
+            ${C.renderDailyBarChart(khr.dailyTotals, 'KHR', lang(), { field: 'expense' })}
           </div>
         </section>
 
@@ -839,6 +984,88 @@
     const yKhr = ySum.byCurrency.KHR;
     const usdMonths = ySum.months.map((m) => ({ month: m.month, income: m.byCurrency.USD.income, expense: m.byCurrency.USD.expense }));
     const khrMonths = ySum.months.map((m) => ({ month: m.month, income: m.byCurrency.KHR.income, expense: m.byCurrency.KHR.expense }));
+
+    if (ui.reportFocus !== 'all') {
+      const isInc = ui.reportFocus === 'income';
+      const valUSD = isInc ? yUsd.income : yUsd.expense;
+      const valKHR = isInc ? yKhr.income : yKhr.expense;
+      const avgUSD = isInc ? yUsd.avgMonthlyIncome : yUsd.avgMonthlyExpense;
+      const avgKHR = isInc ? yKhr.avgMonthlyIncome : yKhr.avgMonthlyExpense;
+      const valClass = isInc ? 'text-income' : 'text-expense';
+
+      const focusedTableRows = ySum.months.map((m) => {
+        const mu = m.byCurrency.USD[ui.reportFocus];
+        const mk = m.byCurrency.KHR[ui.reportFocus];
+        return `
+          <tr data-action="jump-month" data-month="${m.month}">
+            <td>${escapeHtml(I.getShortMonthLabel(lang(), m.month))}</td>
+            <td class="${valClass}" style="font-weight:700;">${escapeHtml(fmt(mu, 'USD'))}</td>
+            <td class="${valClass}" style="font-weight:700;">${escapeHtml(fmt(mk, 'KHR'))}</td>
+          </tr>
+        `;
+      }).join('');
+
+      return `
+        ${seg}
+        ${renderPeriodBar('year')}
+        ${focusTabs}
+        ${actionsBar}
+
+        <section class="kpi-grid-3">
+          <div class="stat-box">
+            <div class="stat-label">${escapeHtml(t('usdBalance'))}</div>
+            <div class="stat-val ${valClass}">${escapeHtml(fmt(valUSD, 'USD'))}</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">${escapeHtml(t('khrBalance'))}</div>
+            <div class="stat-val ${valClass}">${escapeHtml(fmt(valKHR, 'KHR'))}</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">${escapeHtml(t(isInc ? 'avgMonthlyIncome' : 'avgMonthlyExpense'))}</div>
+            ${renderDualValStack(avgUSD, avgKHR, ui.reportFocus)}
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">📊 ${escapeHtml(t(isInc ? 'income12M' : 'expense12M'))} (${ui.selectedYear})</h2>
+            <button class="btn ${isInc ? 'btn-income' : 'btn-danger'} btn-sm" data-action="${isInc ? 'add-income-tx' : 'add-expense-tx'}" type="button">＋ ${escapeHtml(t(isInc ? 'addIncomeBtn' : 'addExpenseBtn'))}</button>
+          </div>
+          <div class="curr-split-block">
+            <div class="section-curr-head">
+              <span class="badge badge-neutral">${escapeHtml(t('usdSection'))}</span>
+            </div>
+            ${C.renderMonthlyBarChart(usdMonths, 'USD', lang(), { selectedMonth: ui.selectedMonth, seriesMode: ui.reportFocus })}
+          </div>
+          <div class="curr-split-block">
+            <div class="section-curr-head">
+              <span class="badge badge-neutral">${escapeHtml(t('khrSection'))}</span>
+            </div>
+            ${C.renderMonthlyBarChart(khrMonths, 'KHR', lang(), { selectedMonth: ui.selectedMonth, seriesMode: ui.reportFocus })}
+          </div>
+        </section>
+
+        ${renderDualCategoryBreakdownCard(yUsd, yKhr, ui.reportFocus)}
+
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">📋 ${escapeHtml(t('monthlyTable'))} — ${escapeHtml(t(isInc ? 'income' : 'expense'))} (${ui.selectedYear})</h2>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>${escapeHtml(t('monthCol'))}</th>
+                  <th>${escapeHtml(t('usdBalance'))}</th>
+                  <th>${escapeHtml(t('khrBalance'))}</th>
+                </tr>
+              </thead>
+              <tbody>${focusedTableRows}</tbody>
+            </table>
+          </div>
+        </section>
+      `;
+    }
 
     const tableRows = ySum.months.map((m) => {
       const mu = m.byCurrency.USD;
@@ -865,15 +1092,16 @@
     return `
       ${seg}
       ${renderPeriodBar('year')}
+      ${focusTabs}
       ${actionsBar}
 
       <section class="kpi-grid-3">
-        <div class="stat-box">
-          <div class="stat-label">${escapeHtml(t('yearlyIncome'))}</div>
+        <div class="stat-box stat-box-clickable" data-action="report-focus" data-val="income">
+          <div class="stat-label">↗ ${escapeHtml(t('yearlyIncome'))} ›</div>
           ${renderDualValStack(yUsd.income, yKhr.income, 'income')}
         </div>
-        <div class="stat-box">
-          <div class="stat-label">${escapeHtml(t('yearlyExpense'))}</div>
+        <div class="stat-box stat-box-clickable is-expense" data-action="report-focus" data-val="expense">
+          <div class="stat-label">↘ ${escapeHtml(t('yearlyExpense'))} ›</div>
           ${renderDualValStack(yUsd.expense, yKhr.expense, 'expense')}
         </div>
         <div class="stat-box">
@@ -881,6 +1109,8 @@
           ${renderDualValStack(yUsd.net, yKhr.net, 'signed')}
         </div>
       </section>
+
+      ${renderCombinedComparisonCard(yUsd, yKhr)}
 
       <section class="kpi-grid-2">
         <div class="stat-box">
@@ -978,12 +1208,12 @@
     });
   }
 
-  function openTransactionModal(txId) {
+  function openTransactionModal(txId, presetType) {
     const editing = txId ? state.transactions.find((item) => item.id === txId) : null;
     const defaultWallet = state.wallets[0];
     const secondWallet = state.wallets[1] || state.wallets[0];
 
-    let draftType = editing ? editing.type : 'expense';
+    let draftType = editing ? editing.type : (presetType || 'expense');
     let draftCat = editing ? editing.categoryId : '';
     let draftAmount = editing ? String(editing.amount) : '';
     let draftDate = editing ? editing.date : E.makeDateString(ui.selectedYear, ui.selectedMonth, new Date().getDate());
@@ -1941,13 +2171,21 @@
         if (act === 'edit-rate') return openExchangeRateModal();
         if (act === 'goto-budgets') { ui.activeTab = 'budgets'; return render(); }
         if (act === 'goto-history') { ui.activeTab = 'history'; return render(); }
-        if (act === 'goto-yearly-report') { ui.activeTab = 'reports'; ui.reportMode = 'yearly'; return render(); }
+        if (act === 'goto-yearly-report') { ui.activeTab = 'reports'; ui.reportMode = 'yearly'; ui.reportFocus = 'all'; return render(); }
+        if (act === 'goto-monthly-combined') { ui.activeTab = 'reports'; ui.reportMode = 'monthly'; ui.reportFocus = 'all'; return render(); }
+        if (act === 'goto-monthly-income') { ui.activeTab = 'reports'; ui.reportMode = 'monthly'; ui.reportFocus = 'income'; return render(); }
+        if (act === 'goto-monthly-expense') { ui.activeTab = 'reports'; ui.reportMode = 'monthly'; ui.reportFocus = 'expense'; return render(); }
+        if (act === 'goto-yearly-income') { ui.activeTab = 'reports'; ui.reportMode = 'yearly'; ui.reportFocus = 'income'; return render(); }
+        if (act === 'goto-yearly-expense') { ui.activeTab = 'reports'; ui.reportMode = 'yearly'; ui.reportFocus = 'expense'; return render(); }
+        if (act === 'add-income-tx') return openTransactionModal(null, 'income');
+        if (act === 'add-expense-tx') return openTransactionModal(null, 'expense');
         if (act === 'edit-tx') return openTransactionModal(target.getAttribute('data-id'));
         if (act === 'hist-period') { ui.historyPeriod = target.getAttribute('data-val'); return render(); }
         if (act === 'hist-type') { ui.historyType = target.getAttribute('data-val'); return render(); }
         if (act === 'hist-curr') { ui.historyCurrency = target.getAttribute('data-val'); return render(); }
         if (act === 'budget-mode') { ui.budgetMode = target.getAttribute('data-val'); return render(); }
         if (act === 'report-mode') { ui.reportMode = target.getAttribute('data-val'); return render(); }
+        if (act === 'report-focus') { ui.reportFocus = target.getAttribute('data-val'); return render(); }
         if (act === 'report-cat-type') { ui.reportCatType = target.getAttribute('data-val'); return render(); }
         if (act === 'edit-overall-budget') return openOverallBudgetModal(target.getAttribute('data-scope'));
         if (act === 'add-cat-budget') return openCategoryBudgetModal(target.getAttribute('data-scope'), null, 'KHR');
@@ -2030,22 +2268,26 @@
           const isYearly = ui.reportMode === 'yearly';
           const csv = E.exportTransactionsCSV(state, {
             year: ui.selectedYear,
-            month: isYearly ? undefined : ui.selectedMonth
+            month: isYearly ? undefined : ui.selectedMonth,
+            type: ui.reportFocus === 'all' ? 'all' : ui.reportFocus
           });
+          const prefix = ui.reportFocus === 'all' ? 'report' : ui.reportFocus;
           const suffix = isYearly ? `${ui.selectedYear}` : `${ui.selectedYear}-${E.pad2(ui.selectedMonth)}`;
-          downloadFile(`my-wallet-report-${suffix}.csv`, csv, 'text/csv;charset=utf-8;');
+          downloadFile(`my-wallet-${prefix}-${suffix}.csv`, csv, 'text/csv;charset=utf-8;');
           return;
         }
         if (act === 'download-pdf') {
           const isYearly = ui.reportMode === 'yearly';
+          const prefix = ui.reportFocus === 'all' ? 'report' : ui.reportFocus;
           const suffix = isYearly ? `${ui.selectedYear}` : `${ui.selectedYear}-${E.pad2(ui.selectedMonth)}`;
           showToast(t('generatingPdf'));
           P.generateReportPdfBlob(state, {
             mode: ui.reportMode,
+            focus: ui.reportFocus,
             year: ui.selectedYear,
             month: ui.selectedMonth
           }).then((blob) => {
-            downloadFile(`my-wallet-report-${suffix}.pdf`, blob, 'application/pdf');
+            downloadFile(`my-wallet-${prefix}-${suffix}.pdf`, blob, 'application/pdf');
             showToast(t('toastPdfReady'));
           }).catch((err) => {
             console.warn('PDF canvas generation fell back to print:', err);
@@ -2055,8 +2297,9 @@
         }
         if (act === 'print-report') {
           const prevTitle = document.title;
+          const prefix = ui.reportFocus === 'all' ? 'report' : ui.reportFocus;
           const suffix = ui.reportMode === 'yearly' ? `${ui.selectedYear}` : `${ui.selectedYear}-${E.pad2(ui.selectedMonth)}`;
-          document.title = `my-wallet-report-${suffix}`;
+          document.title = `my-wallet-${prefix}-${suffix}`;
           window.print();
           document.title = prevTitle;
           return;

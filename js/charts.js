@@ -21,6 +21,7 @@
   function renderMonthlyBarChart(months, currency, lang, options) {
     const opts = options || {};
     const selectedMonth = opts.selectedMonth || 0;
+    const seriesMode = opts.seriesMode || 'both';
     const I18n = globalScope.WalletI18n;
     const width = 640;
     const height = 240;
@@ -33,8 +34,8 @@
 
     let maxVal = 0;
     for (const m of months) {
-      if (m.income > maxVal) maxVal = m.income;
-      if (m.expense > maxVal) maxVal = m.expense;
+      if (seriesMode !== 'expense' && m.income > maxVal) maxVal = m.income;
+      if (seriesMode !== 'income' && m.expense > maxVal) maxVal = m.expense;
     }
     if (maxVal <= 0) maxVal = currency === 'KHR' ? 1000000 : 1000;
     const niceMax = maxVal * 1.15;
@@ -49,7 +50,7 @@
     }).join('');
 
     const slotW = plotW / 12;
-    const barW = Math.min(14, slotW * 0.3);
+    const barW = seriesMode === 'both' ? Math.min(14, slotW * 0.3) : Math.min(22, slotW * 0.52);
     const gap = 3;
 
     const bars = months.map((m, idx) => {
@@ -64,15 +65,34 @@
         ? `<rect x="${(padLeft + idx * slotW + 2).toFixed(1)}" y="${padTop}" width="${(slotW - 4).toFixed(1)}" height="${plotH}" rx="6" fill="var(--primary-soft)"/>`
         : '';
 
-      return `
-        <g class="chart-month-group" data-month="${m.month}" style="cursor:pointer">
-          ${highlightBg}
+      let rects = '';
+      if (seriesMode === 'both') {
+        rects = `
           <rect x="${(cx - barW - gap / 2).toFixed(1)}" y="${incY.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(incH, m.income > 0 ? 2 : 0).toFixed(1)}" rx="3" fill="var(--income-color)">
             <title>${escapeXml(label)} - ${I18n ? I18n.t(lang, 'income') : 'Income'}: ${escapeXml(globalScope.WalletEngine.formatMoney(m.income, currency))}</title>
           </rect>
           <rect x="${(cx + gap / 2).toFixed(1)}" y="${expY.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(expH, m.expense > 0 ? 2 : 0).toFixed(1)}" rx="3" fill="var(--expense-color)">
             <title>${escapeXml(label)} - ${I18n ? I18n.t(lang, 'expense') : 'Expense'}: ${escapeXml(globalScope.WalletEngine.formatMoney(m.expense, currency))}</title>
           </rect>
+        `;
+      } else {
+        const isInc = seriesMode === 'income';
+        const val = isInc ? m.income : m.expense;
+        const h = isInc ? incH : expH;
+        const yPos = isInc ? incY : expY;
+        const fill = isInc ? 'var(--income-color)' : 'var(--expense-color)';
+        const lbl = I18n ? I18n.t(lang, isInc ? 'income' : 'expense') : seriesMode;
+        rects = `
+          <rect x="${(cx - barW / 2).toFixed(1)}" y="${yPos.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(h, val > 0 ? 2 : 0).toFixed(1)}" rx="4" fill="${fill}">
+            <title>${escapeXml(label)} - ${escapeXml(lbl)}: ${escapeXml(globalScope.WalletEngine.formatMoney(val, currency))}</title>
+          </rect>
+        `;
+      }
+
+      return `
+        <g class="chart-month-group" data-month="${m.month}" style="cursor:pointer">
+          ${highlightBg}
+          ${rects}
           <text x="${cx.toFixed(1)}" y="${height - 10}" text-anchor="middle" fill="${isSelected ? 'var(--primary)' : 'var(--text-muted)'}" font-weight="${isSelected ? '700' : '500'}" font-size="10.5">${escapeXml(label)}</text>
         </g>
       `;
@@ -86,7 +106,10 @@
     `;
   }
 
-  function renderDailyBarChart(dailyTotals, currency, lang) {
+  function renderDailyBarChart(dailyTotals, currency, lang, options) {
+    const opts = options || {};
+    const field = opts.field === 'income' ? 'income' : 'expense';
+    const activeColor = field === 'income' ? 'var(--income-color)' : 'var(--expense-color)';
     const width = 640;
     const height = 160;
     const padLeft = 48;
@@ -98,7 +121,7 @@
 
     let maxVal = 0;
     for (const d of dailyTotals) {
-      if (d.expense > maxVal) maxVal = d.expense;
+      if (d[field] > maxVal) maxVal = d[field];
     }
     if (maxVal <= 0) maxVal = currency === 'KHR' ? 100000 : 50;
     const niceMax = maxVal * 1.15;
@@ -116,14 +139,15 @@
     }).join('');
 
     const bars = dailyTotals.map((d, idx) => {
+      const val = d[field];
       const x = padLeft + idx * slotW + (slotW - barW) / 2;
-      const h = (d.expense / niceMax) * plotH;
+      const h = (val / niceMax) * plotH;
       const y = padTop + plotH - h;
       const showTick = d.day === 1 || d.day % 5 === 0 || d.day === count;
       return `
         <g>
-          <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(h, d.expense > 0 ? 2 : 0).toFixed(1)}" rx="2.5" fill="${d.expense > 0 ? 'var(--expense-color)' : 'var(--border-subtle)'}" opacity="${d.expense > 0 ? '0.9' : '0.35'}">
-            <title>${d.day}: ${escapeXml(globalScope.WalletEngine.formatMoney(d.expense, currency))}</title>
+          <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(h, val > 0 ? 2 : 0).toFixed(1)}" rx="2.5" fill="${val > 0 ? activeColor : 'var(--border-subtle)'}" opacity="${val > 0 ? '0.9' : '0.35'}">
+            <title>${d.day}: ${escapeXml(globalScope.WalletEngine.formatMoney(val, currency))}</title>
           </rect>
           ${showTick ? `<text x="${(x + barW / 2).toFixed(1)}" y="${height - 8}" text-anchor="middle" fill="var(--text-muted)" font-size="9.5">${d.day}</text>` : ''}
         </g>
@@ -131,7 +155,7 @@
     }).join('');
 
     return `
-      <svg viewBox="0 0 ${width} ${height}" class="svg-chart" role="img" aria-label="${escapeXml(lang === 'km' ? 'ចំណាយប្រចាំថ្ងៃ' : 'Daily spending')}">
+      <svg viewBox="0 0 ${width} ${height}" class="svg-chart" role="img" aria-label="${escapeXml(lang === 'km' ? (field === 'income' ? 'ចំណូលប្រចាំថ្ងៃ' : 'ចំណាយប្រចាំថ្ងៃ') : `Daily ${field}`)}">
         ${grid}
         ${bars}
       </svg>

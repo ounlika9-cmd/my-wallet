@@ -205,6 +205,16 @@
         assertOk(text.trim().endsWith('%%EOF'), 'PDF EOF');
       });
 
+      runTest('Charts support income-only and expense-only modes', () => {
+        const demo = Engine.createDemoState(2026, 11);
+        const ySum = Engine.getYearlySummary(demo, 2026, 'USD');
+        const mSum = Engine.getMonthlySummary(demo, 2026, 11, 'USD');
+        const yrIncSvg = Charts.renderMonthlyBarChart(ySum.months, 'USD', 'km', { seriesMode: 'income' });
+        const dayIncSvg = Charts.renderDailyBarChart(mSum.byCurrency.USD.dailyTotals, 'USD', 'km', { field: 'income' });
+        assertOk(yrIncSvg.includes('var(--income-color)') && !yrIncSvg.includes('var(--expense-color)'), 'Yearly income-only bars');
+        assertOk(dayIncSvg.includes('var(--income-color)'), 'Daily income-only bars');
+      });
+
       const passed = results.filter((r) => r.ok).length;
       const failed = results.length - passed;
       document.getElementById('summary').innerHTML =

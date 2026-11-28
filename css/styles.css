@@ -554,6 +554,72 @@ button, input, select, textarea {
   padding: 10px 11px;
 }
 
+.stat-box-clickable {
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.1s;
+}
+
+.stat-box-clickable:hover {
+  border-color: var(--income-color);
+  transform: translateY(-1px);
+}
+
+.stat-box-clickable.is-expense:hover {
+  border-color: var(--expense-color);
+}
+
+.stat-box-clickable.is-combined:hover {
+  border-color: var(--primary);
+}
+
+.panel-quick-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.panel-quick-btn {
+  border-radius: 11px;
+  padding: 8px 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid transparent;
+  transition: transform 0.1s, opacity 0.15s;
+}
+
+.panel-quick-btn:active {
+  transform: scale(0.97);
+}
+
+.quick-inc {
+  background: var(--income-soft);
+  color: var(--income-color);
+  border-color: rgba(16, 185, 129, 0.28);
+}
+
+.quick-exp {
+  background: var(--expense-soft);
+  color: var(--expense-color);
+  border-color: rgba(239, 68, 68, 0.28);
+}
+
+.quick-all {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: rgba(15, 118, 110, 0.28);
+}
+
+.btn-income {
+  background: var(--income-color);
+  color: #ffffff;
+}
+
 .stat-label {
   font-size: 0.72rem;
   color: var(--text-muted);
