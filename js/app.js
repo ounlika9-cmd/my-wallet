@@ -29,10 +29,16 @@
   let currentAccount = null;
   let state = null;
   let toastTimer = null;
+  let pendingAvatarTarget = null;
   const authUi = {
     mode: 'register',
     lang: 'km',
-    error: ''
+    error: '',
+    avatarDataUrl: '',
+    draftName: '',
+    draftUser: '',
+    draftUSD: '0',
+    draftKHR: '0'
   };
 
   function saveState() {
@@ -62,6 +68,119 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  function renderAvatarInner(displayName, avatarUrl) {
+    if (typeof avatarUrl === 'string' && avatarUrl.startsWith('data:image/')) {
+      return `<img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(displayName || 'Profile')}" />`;
+    }
+    const trimmed = String(displayName || '').trim();
+    const initial = trimmed ? ([...trimmed][0] || '👤') : '👤';
+    return `<span>${escapeHtml(initial.toUpperCase())}</span>`;
+  }
+
+  function compressAvatarFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || (file.type && !file.type.startsWith('image/'))) {
+        reject(new Error('ERR_INVALID_IMAGE'));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('ERR_INVALID_IMAGE'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('ERR_INVALID_IMAGE'));
+        img.onload = () => {
+          if (!img.naturalWidth || !img.naturalHeight) {
+            reject(new Error('ERR_INVALID_IMAGE'));
+            return;
+          }
+          const size = 192;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            reject(new Error('ERR_INVALID_IMAGE'));
+            return;
+          }
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, size, size);
+          const side = Math.min(img.naturalWidth, img.naturalHeight);
+          const sx = Math.floor((img.naturalWidth - side) / 2);
+          const sy = Math.floor((img.naturalHeight - side) / 2);
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function triggerAvatarPicker(target) {
+    const input = document.getElementById('input-avatar-file');
+    if (!input) return;
+    pendingAvatarTarget = target;
+    input.value = '';
+    input.click();
+  }
+
+  function captureAuthDrafts() {
+    const nameEl = document.getElementById('auth-name');
+    const userEl = document.getElementById('auth-user');
+    const usdEl = document.getElementById('auth-init-usd');
+    const khrEl = document.getElementById('auth-init-khr');
+    if (nameEl) authUi.draftName = nameEl.value;
+    if (userEl) authUi.draftUser = userEl.value;
+    if (usdEl) authUi.draftUSD = usdEl.value;
+    if (khrEl) authUi.draftKHR = khrEl.value;
+  }
+
+  function resetAuthDrafts() {
+    authUi.avatarDataUrl = '';
+    authUi.draftName = '';
+    authUi.draftUser = '';
+    authUi.draftUSD = '0';
+    authUi.draftKHR = '0';
+  }
+
+  function isSettingsModalOpen() {
+    const backdrop = document.getElementById('modal-backdrop');
+    return Boolean(
+      backdrop &&
+      !backdrop.classList.contains('hidden') &&
+      document.getElementById('btn-settings-pick-avatar')
+    );
+  }
+
+  function syncAuthAvatarSlot() {
+    const slot = document.getElementById('auth-avatar-slot');
+    if (!slot) return;
+    const nameEl = document.getElementById('auth-name');
+    const previewName = nameEl ? nameEl.value : authUi.draftName;
+    const hasImg = Boolean(authUi.avatarDataUrl);
+    slot.innerHTML = `
+      <div class="avatar-circle">${renderAvatarInner(previewName, authUi.avatarDataUrl)}</div>
+      <div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:0;">
+        <div style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);">${escapeHtml(t('profilePhotoOptional'))}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btn-auth-pick-avatar" class="btn btn-secondary btn-sm" type="button">📷 ${escapeHtml(t(hasImg ? 'changePhoto' : 'uploadPhoto'))}</button>
+          ${hasImg ? `<button id="btn-auth-remove-avatar" class="btn btn-danger btn-sm" type="button">🗑️ ${escapeHtml(t('removePhoto'))}</button>` : ''}
+        </div>
+      </div>
+    `;
+    const pickBtn = document.getElementById('btn-auth-pick-avatar');
+    if (pickBtn) {
+      pickBtn.addEventListener('click', () => triggerAvatarPicker('auth'));
+    }
+    const remBtn = document.getElementById('btn-auth-remove-avatar');
+    if (remBtn) {
+      remBtn.addEventListener('click', () => {
+        authUi.avatarDataUrl = '';
+        syncAuthAvatarSlot();
+      });
+    }
   }
 
   function fmt(amount, currency, opts) {
@@ -123,6 +242,7 @@
   function enterAuthenticatedApp(sessionResult) {
     currentAccount = sessionResult.account;
     state = sessionResult.state;
+    resetAuthDrafts();
     resetUiForSession();
     document.getElementById('auth-screen').classList.add('hidden');
     document.getElementById('auth-screen').innerHTML = '';
@@ -134,6 +254,7 @@
     A.logoutSession(localStorage);
     currentAccount = null;
     state = null;
+    resetAuthDrafts();
     closeModal();
     document.getElementById('main-content').innerHTML = '';
     document.getElementById('app').classList.add('hidden');
@@ -181,15 +302,16 @@
 
         <form id="auth-form" class="form-stack">
           ${isReg ? `
+            <div class="avatar-upload-row" id="auth-avatar-slot"></div>
             <div class="form-group">
               <label for="auth-name">${escapeHtml(t('fullNameLabel'))}</label>
-              <input id="auth-name" class="input" type="text" required placeholder="${escapeHtml(t('fullNamePlaceholder'))}" />
+              <input id="auth-name" class="input" type="text" required value="${escapeHtml(authUi.draftName)}" placeholder="${escapeHtml(t('fullNamePlaceholder'))}" />
             </div>
           ` : ''}
 
           <div class="form-group">
             <label for="auth-user">${escapeHtml(t('usernameLabel'))}</label>
-            <input id="auth-user" class="input" type="text" autocomplete="username" required placeholder="${escapeHtml(t('usernamePlaceholder'))}" />
+            <input id="auth-user" class="input" type="text" autocomplete="username" required value="${escapeHtml(authUi.draftUser)}" placeholder="${escapeHtml(t('usernamePlaceholder'))}" />
           </div>
 
           <div class="form-group">
@@ -203,11 +325,11 @@
               <div class="form-row-2">
                 <div class="form-group">
                   <label for="auth-init-usd">${escapeHtml(t('startingUsdLabel'))}</label>
-                  <input id="auth-init-usd" class="input" type="number" step="any" min="0" value="0" placeholder="0" />
+                  <input id="auth-init-usd" class="input" type="number" step="any" min="0" value="${escapeHtml(authUi.draftUSD)}" placeholder="0" />
                 </div>
                 <div class="form-group">
                   <label for="auth-init-khr">${escapeHtml(t('startingKhrLabel'))}</label>
-                  <input id="auth-init-khr" class="input" type="number" step="100" min="0" value="0" placeholder="0" />
+                  <input id="auth-init-khr" class="input" type="number" step="100" min="0" value="${escapeHtml(authUi.draftKHR)}" placeholder="0" />
                 </div>
               </div>
             </div>
@@ -222,7 +344,18 @@
       </div>
     `;
 
+    if (isReg) {
+      syncAuthAvatarSlot();
+      const nameInput = document.getElementById('auth-name');
+      if (nameInput) {
+        nameInput.addEventListener('input', () => {
+          if (!authUi.avatarDataUrl) syncAuthAvatarSlot();
+        });
+      }
+    }
+
     document.getElementById('btn-auth-lang').addEventListener('click', () => {
+      captureAuthDrafts();
       authUi.lang = authUi.lang === 'km' ? 'en' : 'km';
       authUi.error = '';
       renderAuthScreen();
@@ -232,6 +365,7 @@
       btn.addEventListener('click', () => {
         authUi.mode = btn.getAttribute('data-auth-tab');
         authUi.error = '';
+        resetAuthDrafts();
         renderAuthScreen();
       });
     });
@@ -252,6 +386,7 @@
             password,
             initialUSD,
             initialKHR,
+            avatarDataUrl: authUi.avatarDataUrl,
             language: authUi.lang,
             theme: 'light'
           });
@@ -261,6 +396,7 @@
           enterAuthenticatedApp(res);
         }
       } catch (err) {
+        captureAuthDrafts();
         authUi.error = authErrorToMessage(err && err.message);
         renderAuthScreen();
       }
@@ -475,9 +611,15 @@
     return `
       <section class="hero-card">
         <div class="hero-top">
-          <div>
-            <div class="hero-greeting">👋 ${escapeHtml(t('greetingPrefix'))} ${escapeHtml(currentAccount ? currentAccount.displayName : '')}</div>
-            <div class="hero-label">${escapeHtml(t('totalBalance'))}</div>
+          <div class="hero-profile-row">
+            <button id="btn-hero-avatar" class="hero-avatar-btn" data-action="pick-avatar" type="button" title="${escapeHtml(t(currentAccount && currentAccount.avatar ? 'changePhoto' : 'uploadPhoto'))}" aria-label="${escapeHtml(t(currentAccount && currentAccount.avatar ? 'changePhoto' : 'uploadPhoto'))}">
+              ${renderAvatarInner(currentAccount ? currentAccount.displayName : '', currentAccount ? currentAccount.avatar : '')}
+              <span class="hero-avatar-cam" aria-hidden="true">📷</span>
+            </button>
+            <div style="min-width:0;">
+              <div class="hero-greeting">👋 ${escapeHtml(t('greetingPrefix'))} ${escapeHtml(currentAccount ? currentAccount.displayName : '')}</div>
+              <div class="hero-label">${escapeHtml(t('totalBalance'))}</div>
+            </div>
           </div>
         </div>
         <div class="hero-dual-grid">
@@ -2093,11 +2235,18 @@
       <div class="form-stack">
         <div class="card" style="padding:12px;background:var(--bg-card-alt);display:flex;flex-direction:column;gap:10px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <div>
-              <div style="font-weight:800;font-size:0.9rem;">👤 ${escapeHtml(currentAccount ? currentAccount.displayName : '')}</div>
-              <div style="font-size:0.74rem;color:var(--text-muted);">@${escapeHtml(currentAccount ? currentAccount.username : '')} · ${escapeHtml(t('accountSection'))}</div>
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <div class="avatar-circle">${renderAvatarInner(currentAccount ? currentAccount.displayName : '', currentAccount ? currentAccount.avatar : '')}</div>
+              <div style="min-width:0;">
+                <div style="font-weight:800;font-size:0.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(currentAccount ? currentAccount.displayName : '')}</div>
+                <div style="font-size:0.74rem;color:var(--text-muted);">@${escapeHtml(currentAccount ? currentAccount.username : '')} · ${escapeHtml(t('accountSection'))}</div>
+              </div>
             </div>
             <button id="btn-logout" class="btn btn-danger btn-sm" type="button">🚪 ${escapeHtml(t('logoutBtn'))}</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btn-settings-pick-avatar" class="btn btn-secondary btn-sm" type="button">📷 ${escapeHtml(t(currentAccount && currentAccount.avatar ? 'changePhoto' : 'uploadPhoto'))}</button>
+            ${currentAccount && currentAccount.avatar ? `<button id="btn-settings-remove-avatar" class="btn btn-danger btn-sm" type="button">🗑️ ${escapeHtml(t('removePhoto'))}</button>` : ''}
           </div>
           <form id="change-pass-form" class="form-stack" style="gap:7px;">
             <div style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);">🔒 ${escapeHtml(t('changePasswordTitle'))}</div>
@@ -2158,6 +2307,23 @@
     `);
 
     document.getElementById('btn-logout').addEventListener('click', handleLogout);
+
+    const pickSettingsAvatar = document.getElementById('btn-settings-pick-avatar');
+    if (pickSettingsAvatar) {
+      pickSettingsAvatar.addEventListener('click', () => triggerAvatarPicker('profile'));
+    }
+
+    const remSettingsAvatar = document.getElementById('btn-settings-remove-avatar');
+    if (remSettingsAvatar) {
+      remSettingsAvatar.addEventListener('click', () => {
+        if (!currentAccount) return;
+        A.setUserAvatar(localStorage, currentAccount.id, '');
+        currentAccount.avatar = '';
+        render();
+        openSettingsModal();
+        showToast(t('toastPhotoSaved'));
+      });
+    }
 
     document.getElementById('change-pass-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -2325,11 +2491,43 @@
       e.target.value = '';
     });
 
+    const avatarInput = document.getElementById('input-avatar-file');
+    if (avatarInput) {
+      avatarInput.addEventListener('change', async (e) => {
+        const input = e.target;
+        const file = input.files && input.files[0];
+        input.value = '';
+        if (!file) return;
+        const target = pendingAvatarTarget;
+        pendingAvatarTarget = null;
+        try {
+          const dataUrl = await compressAvatarFile(file);
+          if (target === 'auth') {
+            authUi.avatarDataUrl = dataUrl;
+            syncAuthAvatarSlot();
+            showToast(t('toastPhotoSaved'));
+            return;
+          }
+          if (currentAccount) {
+            const saved = A.setUserAvatar(localStorage, currentAccount.id, dataUrl);
+            currentAccount.avatar = saved;
+            const reopenSettings = isSettingsModalOpen();
+            render();
+            if (reopenSettings) openSettingsModal();
+            showToast(t('toastPhotoSaved'));
+          }
+        } catch (err) {
+          showToast(t('toastInvalidImage'));
+        }
+      });
+    }
+
     const main = document.getElementById('main-content');
     main.addEventListener('click', (e) => {
       const target = e.target.closest('[data-action]');
       if (target) {
         const act = target.getAttribute('data-action');
+        if (act === 'pick-avatar') return triggerAvatarPicker('profile');
         if (act === 'prev-month') return shiftMonth(-1);
         if (act === 'next-month') return shiftMonth(1);
         if (act === 'prev-year') return shiftYear(-1);
@@ -2453,7 +2651,8 @@
             focus: ui.reportFocus,
             year: ui.selectedYear,
             month: ui.selectedMonth,
-            accountName: currentAccount ? currentAccount.displayName : ''
+            accountName: currentAccount ? currentAccount.displayName : '',
+            avatarDataUrl: currentAccount ? currentAccount.avatar : ''
           }).then((blob) => {
             downloadFile(`my-wallet-${prefix}-${suffix}.pdf`, blob, 'application/pdf');
             showToast(t('toastPdfReady'));

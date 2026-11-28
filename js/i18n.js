@@ -223,7 +223,13 @@
       errWrongOldPassword: 'លេខសម្ងាត់ចាស់មិនត្រឹមត្រូវទេ',
       toastPasswordUpdated: 'បានផ្លាស់ប្តូរលេខសម្ងាត់ជោគជ័យ',
       toastLoggedOut: 'បានចាកចេញពីគណនីរួចរាល់',
-      greetingPrefix: 'សួរស្តី'
+      greetingPrefix: 'សួរស្តី',
+      uploadPhoto: 'ដាក់រូបភាព',
+      changePhoto: 'ប្តូររូប',
+      removePhoto: 'លុបរូប',
+      profilePhotoOptional: 'រូបភាពប្រវត្តិរូប (ដាក់ឬមិនដាក់ក៏បាន)',
+      toastPhotoSaved: 'បានរក្សាទុករូបភាពប្រវត្តិរូប',
+      toastInvalidImage: 'សូមជ្រើសរើសឯកសាររូបភាពត្រឹមត្រូវ'
     },
     en: {
       appName: 'My Wallet',
@@ -431,7 +437,13 @@
       errWrongOldPassword: 'Current password is incorrect',
       toastPasswordUpdated: 'Password updated successfully',
       toastLoggedOut: 'Logged out safely',
-      greetingPrefix: 'Hello'
+      greetingPrefix: 'Hello',
+      uploadPhoto: 'Add Photo',
+      changePhoto: 'Change Photo',
+      removePhoto: 'Remove',
+      profilePhotoOptional: 'Profile Photo (Optional)',
+      toastPhotoSaved: 'Profile photo updated',
+      toastInvalidImage: 'Please choose a valid image file'
     }
   };
 

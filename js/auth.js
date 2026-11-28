@@ -4,9 +4,37 @@
   const ACCOUNTS_KEY = 'my_wallet_accounts_v1';
   const SESSION_KEY = 'my_wallet_session_v1';
   const USER_DATA_PREFIX = 'my_wallet_user_data_v1_';
+  const USER_AVATAR_PREFIX = 'my_wallet_user_avatar_v1_';
 
   function userDataKey(userId) {
     return `${USER_DATA_PREFIX}${userId}`;
+  }
+
+  function userAvatarKey(userId) {
+    return `${USER_AVATAR_PREFIX}${userId}`;
+  }
+
+  function getUserAvatar(storage, userId) {
+    if (!userId) return '';
+    try {
+      const val = storage.getItem(userAvatarKey(userId));
+      return val && val.startsWith('data:image/') ? val : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function setUserAvatar(storage, userId, dataUrl) {
+    if (!userId) return '';
+    if (!dataUrl) {
+      storage.removeItem(userAvatarKey(userId));
+      return '';
+    }
+    if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
+      throw new Error('ERR_INVALID_IMAGE');
+    }
+    storage.setItem(userAvatarKey(userId), dataUrl);
+    return dataUrl;
   }
 
   function normalizeUsername(raw) {
@@ -72,12 +100,13 @@
     return readAccounts(storage).length > 0;
   }
 
-  function sanitizePublicAccount(acc) {
+  function sanitizePublicAccount(acc, storage) {
     if (!acc) return null;
     return {
       id: acc.id,
       username: acc.username,
       displayName: acc.displayName,
+      avatar: storage ? getUserAvatar(storage, acc.id) : '',
       createdAt: acc.createdAt
     };
   }
@@ -151,11 +180,19 @@
     if (cashW) cashW.initialBalance = khrInit;
     if (bankW) bankW.initialBalance = usdInit;
 
+    if (p.avatarDataUrl) {
+      try {
+        setUserAvatar(storage, userId, p.avatarDataUrl);
+      } catch (_) {
+        // Ignore invalid optional avatar during registration
+      }
+    }
+
     saveUserState(storage, userId, state);
     storage.setItem(SESSION_KEY, JSON.stringify({ userId, loggedInAt: Date.now() }));
 
     return {
-      account: sanitizePublicAccount(account),
+      account: sanitizePublicAccount(account, storage),
       state
     };
   }
@@ -184,7 +221,7 @@
     const state = loadUserState(storage, Engine, found.id);
 
     return {
-      account: sanitizePublicAccount(found),
+      account: sanitizePublicAccount(found, storage),
       state
     };
   }
@@ -202,7 +239,7 @@
 
       const state = loadUserState(storage, Engine, found.id);
       return {
-        account: sanitizePublicAccount(found),
+        account: sanitizePublicAccount(found, storage),
         state
       };
     } catch (_) {
@@ -239,7 +276,11 @@
     ACCOUNTS_KEY,
     SESSION_KEY,
     USER_DATA_PREFIX,
+    USER_AVATAR_PREFIX,
     userDataKey,
+    userAvatarKey,
+    getUserAvatar,
+    setUserAvatar,
     normalizeUsername,
     hashPassword,
     hasAnyAccount,

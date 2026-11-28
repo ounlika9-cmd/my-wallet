@@ -248,6 +248,13 @@
         assertEqual(Engine.getSeparateNetBalances(userB.state).USD, 15, 'User B USD isolated');
         const backA = await Auth.loginAccount(memStorage, Engine, { username: 'dara01', password: 'secret123' });
         assertEqual(Engine.getSeparateNetBalances(backA.state).USD, 250, 'Back to User A USD');
+        Auth.setUserAvatar(memStorage, backA.account.id, 'data:image/jpeg;base64,AVATAR_A');
+        assertEqual(Auth.getUserAvatar(memStorage, backA.account.id), 'data:image/jpeg;base64,AVATAR_A', 'User A avatar stored');
+        assertEqual(Auth.getUserAvatar(memStorage, userB.account.id), '', 'User B avatar isolated');
+        const reLoggedA = await Auth.loginAccount(memStorage, Engine, { username: 'dara01', password: 'secret123' });
+        assertEqual(reLoggedA.account.avatar, 'data:image/jpeg;base64,AVATAR_A', 'Avatar restored on re-login');
+        Auth.setUserAvatar(memStorage, backA.account.id, '');
+        assertEqual(Auth.getUserAvatar(memStorage, backA.account.id), '', 'Avatar removed cleanly');
       });
 
       const passed = results.filter((r) => r.ok).length;

@@ -1,16 +1,16 @@
-const CACHE_NAME = 'my-wallet-pwa-v10';
+const CACHE_NAME = 'my-wallet-pwa-v11';
 const ASSETS = [
   './',
   './index.html',
-  './manifest.webmanifest?v=10',
-  './css/styles.css?v=10',
-  './js/i18n.js?v=10',
-  './js/engine.js?v=10',
-  './js/auth.js?v=10',
-  './js/charts.js?v=10',
-  './js/pdf.js?v=10',
-  './js/app.js?v=10',
-  './icons/icon-192.png?v=10',
+  './manifest.webmanifest?v=11',
+  './css/styles.css?v=11',
+  './js/i18n.js?v=11',
+  './js/engine.js?v=11',
+  './js/auth.js?v=11',
+  './js/charts.js?v=11',
+  './js/pdf.js?v=11',
+  './js/app.js?v=11',
+  './icons/icon-192.png?v=11',
   './icons/icon-512.png'
 ];
 

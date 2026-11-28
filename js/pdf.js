@@ -454,7 +454,7 @@
     if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
       try { await document.fonts.ready; } catch (_) { /* ignore */ }
     }
-    const logoImg = await loadLogoImage('./icons/icon-192.png');
+    const logoImg = await loadLogoImage(opts.avatarDataUrl || './icons/icon-192.png');
 
     const periodText = mode === 'yearly' ? String(year) : I18n.getMonthLabel(lang, month, year);
     let titleKey = mode === 'yearly' ? 'reportsYearly' : 'reportsMonthly';

@@ -285,4 +285,17 @@ test('Auth isolates per-user balances, prevents duplicates, and persists session
   // Logging back in as User A restores only User A's balances
   const loggedInA = await Auth.loginAccount(memStorage, Engine, { username: 'dara01', password: 'secret123' });
   assert.deepEqual(Engine.getSeparateNetBalances(loggedInA.state), { USD: 250, KHR: 80000 });
+
+  // Avatar is strictly isolated per user and survives re-login
+  Auth.setUserAvatar(memStorage, loggedInA.account.id, 'data:image/jpeg;base64,USER_A_IMG');
+  assert.equal(Auth.getUserAvatar(memStorage, loggedInA.account.id), 'data:image/jpeg;base64,USER_A_IMG');
+  assert.equal(Auth.getUserAvatar(memStorage, userB.account.id), '');
+  assert.throws(
+    () => Auth.setUserAvatar(memStorage, loggedInA.account.id, 'javascript:alert(1)'),
+    /ERR_INVALID_IMAGE/
+  );
+  const reLoggedA = await Auth.loginAccount(memStorage, Engine, { username: 'dara01', password: 'secret123' });
+  assert.equal(reLoggedA.account.avatar, 'data:image/jpeg;base64,USER_A_IMG');
+  Auth.setUserAvatar(memStorage, loggedInA.account.id, '');
+  assert.equal(Auth.getUserAvatar(memStorage, loggedInA.account.id), '');
 });
