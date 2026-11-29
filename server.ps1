@@ -71,6 +71,9 @@ public static class WalletServerCrypto {
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $dataDir = Join-Path $Root '.wallet-data'
 $accountsFile = Join-Path $dataDir 'accounts.json'
+$adminFile = Join-Path $dataDir 'admin.json'
+$adminSetupCodeFile = Join-Path $dataDir 'admin-setup-code.txt'
+$adminSessions = @{}
 
 function Ensure-DataDir() {
   if (-not (Test-Path $dataDir)) {
@@ -78,6 +81,138 @@ function Ensure-DataDir() {
   }
 }
 Ensure-DataDir
+
+function Get-OrCreateAdminSetupCode() {
+  if (Test-Path $adminFile -PathType Leaf) { return '' }
+  Ensure-DataDir
+  if (Test-Path $adminSetupCodeFile -PathType Leaf) {
+    $existing = ([System.IO.File]::ReadAllText($adminSetupCodeFile, $utf8NoBom)).Trim()
+    if ($existing) { return $existing }
+  }
+  $code = [WalletServerCrypto]::RandomHex(4).ToUpperInvariant()
+  [System.IO.File]::WriteAllText($adminSetupCodeFile, $code, $utf8NoBom)
+  return $code
+}
+
+function Read-AdminRecord() {
+  if (Test-Path $adminFile -PathType Leaf) {
+    $raw = [System.IO.File]::ReadAllText($adminFile, $utf8NoBom)
+    if ($raw.Trim()) { return (ConvertFrom-Json $raw) }
+  }
+  return $null
+}
+
+function Write-AdminRecord($rec) {
+  Ensure-DataDir
+  $json = ConvertTo-Json -InputObject $rec -Depth 6
+  [System.IO.File]::WriteAllText($adminFile, $json, $utf8NoBom)
+  if (Test-Path $adminSetupCodeFile -PathType Leaf) {
+    Remove-Item $adminSetupCodeFile -Force -ErrorAction SilentlyContinue
+  }
+}
+
+function Is-ClientLoopback($client) {
+  try {
+    $ep = [System.Net.IPEndPoint]$client.Client.RemoteEndPoint
+    $addr = $ep.Address
+    if ($addr.IsIPv4MappedToIPv6) { $addr = $addr.MapToIPv4() }
+    return [System.Net.IPAddress]::IsLoopback($addr)
+  } catch {
+    return $false
+  }
+}
+
+function Get-HeaderValue($lines, [string]$headerName) {
+  for ($i = 1; $i -lt $lines.Count; $i++) {
+    $ln = $lines[$i]
+    $colonIdx = $ln.IndexOf(':')
+    if ($colonIdx -gt 0) {
+      $key = $ln.Substring(0, $colonIdx).Trim()
+      if ($key.Equals($headerName, [System.StringComparison]::OrdinalIgnoreCase)) {
+        return $ln.Substring($colonIdx + 1).Trim()
+      }
+    }
+  }
+  return ''
+}
+
+function Issue-AdminSession([string]$username) {
+  $token = [WalletServerCrypto]::RandomHex(32)
+  $nowMs = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+  $adminSessions[$token] = @{
+    username  = $username
+    expiresAt = ($nowMs + 86400000) # 24 hours
+  }
+  return $token
+}
+
+function Get-ActiveAdminSession($lines) {
+  $auth = Get-HeaderValue $lines 'Authorization'
+  if (-not $auth) { return $null }
+  if ($auth -match '^(?i)Bearer\s+(\S+)$') {
+    $token = $matches[1]
+    if ($adminSessions.ContainsKey($token)) {
+      $sess = $adminSessions[$token]
+      $nowMs = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+      if ($nowMs -lt $sess.expiresAt) {
+        return @{ token = $token; username = $sess.username }
+      }
+      $adminSessions.Remove($token)
+    }
+  }
+  return $null
+}
+
+function Get-UserStateStats($userId) {
+  $st = Read-UserState $userId
+  $walletCount = 0
+  $txCount = 0
+  $balKHR = 0.0
+  $balUSD = 0.0
+  if ($null -ne $st) {
+    $walletCurrMap = @{}
+    if ($st.wallets) {
+      foreach ($w in $st.wallets) {
+        $walletCount++
+        $curr = if ([string]$w.currency -eq 'KHR') { 'KHR' } else { 'USD' }
+        $walletCurrMap[[string]$w.id] = $curr
+        $initBal = 0.0
+        if ($null -ne $w.initialBalance) { $initBal = [double]$w.initialBalance }
+        if ($curr -eq 'KHR') { $balKHR += $initBal } else { $balUSD += $initBal }
+      }
+    }
+    if ($st.transactions) {
+      foreach ($tx in $st.transactions) {
+        $txCount++
+        $amt = 0.0
+        if ($null -ne $tx.amount) { $amt = [double]$tx.amount }
+        $curr = if ([string]$tx.currency -eq 'KHR') { 'KHR' } else { 'USD' }
+        if ($tx.type -eq 'income') {
+          if ($curr -eq 'KHR') { $balKHR += $amt } else { $balUSD += $amt }
+        } elseif ($tx.type -eq 'expense') {
+          if ($curr -eq 'KHR') { $balKHR -= $amt } else { $balUSD -= $amt }
+        } elseif ($tx.type -eq 'transfer') {
+          if ($curr -eq 'KHR') { $balKHR -= $amt } else { $balUSD -= $amt }
+          $toAmt = $amt
+          if ($null -ne $tx.toAmount) { $toAmt = [double]$tx.toAmount }
+          $toCurr = $curr
+          if ($tx.toCurrency) {
+            $toCurr = if ([string]$tx.toCurrency -eq 'KHR') { 'KHR' } else { 'USD' }
+          } elseif ($tx.toWalletId -and $walletCurrMap.ContainsKey([string]$tx.toWalletId)) {
+            $toCurr = $walletCurrMap[[string]$tx.toWalletId]
+          }
+          if ($toCurr -eq 'KHR') { $balKHR += $toAmt } else { $balUSD += $toAmt }
+        }
+      }
+    }
+  }
+  return @{
+    walletCount = $walletCount
+    txCount     = $txCount
+    khr         = [Math]::Round($balKHR)
+    usd         = [Math]::Round($balUSD, 2)
+  }
+}
 
 function Safe-Id([string]$id) {
   return ($id -replace '[^a-zA-Z0-9_-]', '')
@@ -182,7 +317,7 @@ function Public-Account($acc) {
 }
 
 function Send-HttpResponse($stream, [int]$statusCode, [string]$statusText, [string]$contentType, [byte[]]$bodyBytes) {
-  $header = "HTTP/1.1 $statusCode $statusText`r`nContent-Type: $contentType`r`nContent-Length: $($bodyBytes.Length)`r`nCache-Control: no-store, no-cache, must-revalidate, max-age=0`r`nAccess-Control-Allow-Origin: *`r`nAccess-Control-Allow-Methods: GET, POST, OPTIONS`r`nAccess-Control-Allow-Headers: Content-Type`r`nConnection: close`r`n`r`n"
+  $header = "HTTP/1.1 $statusCode $statusText`r`nContent-Type: $contentType`r`nContent-Length: $($bodyBytes.Length)`r`nCache-Control: no-store, no-cache, must-revalidate, max-age=0`r`nAccess-Control-Allow-Origin: *`r`nAccess-Control-Allow-Methods: GET, POST, OPTIONS`r`nAccess-Control-Allow-Headers: Content-Type, Authorization`r`nConnection: close`r`n`r`n"
   $headerBytes = [System.Text.Encoding]::ASCII.GetBytes($header)
   $stream.Write($headerBytes, 0, $headerBytes.Length)
   if ($bodyBytes.Length -gt 0) { $stream.Write($bodyBytes, 0, $bodyBytes.Length) }
@@ -195,7 +330,199 @@ function Send-Json($stream, [int]$statusCode, [string]$statusText, $obj) {
   Send-HttpResponse $stream $statusCode $statusText 'application/json; charset=utf-8' $bytes
 }
 
-function Handle-ApiRequest($stream, [string]$method, [string]$reqPath, [string]$queryStr, [string]$bodyText) {
+function Handle-AdminApiRequest($stream, [string]$method, [string]$reqPath, $lines, $payload, [bool]$isLoopback) {
+  if ($method -eq 'GET' -and $reqPath -eq '/api/admin/status') {
+    $adminRec = Read-AdminRecord
+    $sess = Get-ActiveAdminSession $lines
+    Send-Json $stream 200 'OK' @{
+      ok            = $true
+      configured    = ($null -ne $adminRec)
+      isLocal       = $isLoopback
+      authenticated = ($null -ne $sess)
+      admin         = if ($sess -and $adminRec) { @{ username = $adminRec.username; displayName = $adminRec.displayName } } else { $null }
+    }
+    return
+  }
+
+  if ($method -eq 'POST' -and $reqPath -eq '/api/admin/setup') {
+    if ($null -ne (Read-AdminRecord)) {
+      Send-Json $stream 403 'Forbidden' @{ ok = $false; error = 'ERR_ADMIN_ALREADY_SET' }
+      return
+    }
+    if (-not $isLoopback) {
+      $expectedCode = Get-OrCreateAdminSetupCode
+      $givenCode = ([string]$payload.setupCode).Trim().ToUpperInvariant()
+      if (-not $expectedCode -or $givenCode -ne $expectedCode) {
+        Send-Json $stream 403 'Forbidden' @{ ok = $false; error = 'ERR_INVALID_SETUP_CODE' }
+        return
+      }
+    }
+    $username = Normalize-Username $payload.username
+    $displayName = ([string]$payload.displayName).Trim()
+    if (-not $displayName) { $displayName = 'Admin' }
+    $password = [string]$payload.password
+    if ($username.Length -lt 3) {
+      Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_USERNAME_SHORT' }
+      return
+    }
+    if ($password.Length -lt 4) {
+      Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_PASSWORD_SHORT' }
+      return
+    }
+    $salt = [WalletServerCrypto]::RandomHex(16)
+    $hash = [WalletServerCrypto]::Sha256Hex("${salt}:${password}")
+    $rec = [PSCustomObject]@{
+      username     = $username
+      displayName  = $displayName
+      salt         = $salt
+      passwordHash = $hash
+      createdAt    = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    }
+    Write-AdminRecord $rec
+    $token = Issue-AdminSession $username
+    Send-Json $stream 200 'OK' @{
+      ok    = $true
+      token = $token
+      admin = @{ username = $username; displayName = $displayName }
+    }
+    return
+  }
+
+  if ($method -eq 'POST' -and $reqPath -eq '/api/admin/login') {
+    $adminRec = Read-AdminRecord
+    if ($null -eq $adminRec) {
+      Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_ADMIN_NOT_SET' }
+      return
+    }
+    $username = Normalize-Username $payload.username
+    $password = [string]$payload.password
+    if ($username -ne (Normalize-Username $adminRec.username) -or -not (Verify-AccountPassword $adminRec $password)) {
+      Send-Json $stream 401 'Unauthorized' @{ ok = $false; error = 'ERR_INVALID_CREDENTIALS' }
+      return
+    }
+    $token = Issue-AdminSession $adminRec.username
+    Send-Json $stream 200 'OK' @{
+      ok    = $true
+      token = $token
+      admin = @{ username = $adminRec.username; displayName = $adminRec.displayName }
+    }
+    return
+  }
+
+  if ($method -eq 'POST' -and $reqPath -eq '/api/admin/logout') {
+    $sess = Get-ActiveAdminSession $lines
+    if ($sess -and $sess.token) {
+      $adminSessions.Remove($sess.token)
+    }
+    Send-Json $stream 200 'OK' @{ ok = $true }
+    return
+  }
+
+  # All endpoints below strictly require an active Admin session token
+  $activeSess = Get-ActiveAdminSession $lines
+  if ($null -eq $activeSess) {
+    Send-Json $stream 401 'Unauthorized' @{ ok = $false; error = 'ERR_UNAUTHORIZED' }
+    return
+  }
+
+  if ($method -eq 'GET' -and $reqPath -eq '/api/admin/overview') {
+    $accounts = Read-Accounts
+    $usersOut = New-Object System.Collections.ArrayList
+    $totalWallets = 0
+    $totalTx = 0
+    $usersWithAvatar = 0
+
+    foreach ($acc in $accounts) {
+      $av = Read-UserAvatar $acc.id
+      $hasAv = [bool]$av
+      if ($hasAv) { $usersWithAvatar++ }
+      $stats = Get-UserStateStats $acc.id
+      $totalWallets += $stats.walletCount
+      $totalTx += $stats.txCount
+      $null = $usersOut.Add(@{
+        id          = $acc.id
+        username    = $acc.username
+        displayName = $acc.displayName
+        createdAt   = $acc.createdAt
+        hasAvatar   = $hasAv
+        walletCount = $stats.walletCount
+        txCount     = $stats.txCount
+        khr         = $stats.khr
+        usd         = $stats.usd
+      })
+    }
+
+    Send-Json $stream 200 'OK' @{
+      ok      = $true
+      summary = @{
+        totalUsers        = $accounts.Count
+        totalWallets      = $totalWallets
+        totalTransactions = $totalTx
+        usersWithAvatar   = $usersWithAvatar
+      }
+      users   = @($usersOut.ToArray())
+    }
+    return
+  }
+
+  if ($method -eq 'POST' -and $reqPath -eq '/api/admin/delete-user') {
+    $targetId = Safe-Id ([string]$payload.userId)
+    if (-not $targetId) {
+      Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_INVALID_PAYLOAD' }
+      return
+    }
+    $accounts = Read-Accounts
+    $kept = New-Object System.Collections.ArrayList
+    $removed = $false
+    foreach ($acc in $accounts) {
+      if ($acc.id -eq $targetId) {
+        $removed = $true
+      } else {
+        $null = $kept.Add($acc)
+      }
+    }
+    if (-not $removed) {
+      Send-Json $stream 404 'Not Found' @{ ok = $false; error = 'ERR_NOT_FOUND' }
+      return
+    }
+    Write-Accounts $kept
+    $stPath = Get-StatePath $targetId
+    if (Test-Path $stPath -PathType Leaf) { Remove-Item $stPath -Force -ErrorAction SilentlyContinue }
+    $avPath = Get-AvatarPath $targetId
+    if (Test-Path $avPath -PathType Leaf) { Remove-Item $avPath -Force -ErrorAction SilentlyContinue }
+    Send-Json $stream 200 'OK' @{ ok = $true }
+    return
+  }
+
+  if ($method -eq 'POST' -and $reqPath -eq '/api/admin/password') {
+    $adminRec = Read-AdminRecord
+    if ($null -eq $adminRec) {
+      Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_ADMIN_NOT_SET' }
+      return
+    }
+    $oldPassword = [string]$payload.oldPassword
+    $newPassword = [string]$payload.newPassword
+    if ($newPassword.Length -lt 4) {
+      Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_PASSWORD_SHORT' }
+      return
+    }
+    if (-not (Verify-AccountPassword $adminRec $oldPassword)) {
+      Send-Json $stream 403 'Forbidden' @{ ok = $false; error = 'ERR_WRONG_OLD_PASSWORD' }
+      return
+    }
+    $newSalt = [WalletServerCrypto]::RandomHex(16)
+    $newHash = [WalletServerCrypto]::Sha256Hex("${newSalt}:${newPassword}")
+    $adminRec.salt = $newSalt
+    $adminRec.passwordHash = $newHash
+    Write-AdminRecord $adminRec
+    Send-Json $stream 200 'OK' @{ ok = $true }
+    return
+  }
+
+  Send-Json $stream 404 'Not Found' @{ ok = $false; error = 'ERR_API_NOT_FOUND' }
+}
+
+function Handle-ApiRequest($stream, [string]$method, [string]$reqPath, [string]$queryStr, [string]$bodyText, $lines, [bool]$isLoopback) {
   if ($method -eq 'OPTIONS') {
     Send-HttpResponse $stream 204 'No Content' 'text/plain' ([byte[]]@())
     return
@@ -206,9 +533,14 @@ function Handle-ApiRequest($stream, [string]$method, [string]$reqPath, [string]$
     $payload = ConvertFrom-Json $bodyText
   }
 
+  if ($reqPath.StartsWith('/api/admin/')) {
+    Handle-AdminApiRequest $stream $method $reqPath $lines $payload $isLoopback
+    return
+  }
+
   if ($method -eq 'GET' -and $reqPath -eq '/api/auth/status') {
     $accounts = Read-Accounts
-    Send-Json $stream 200 'OK' @{ ok = $true; hasAccounts = ($accounts.Count -gt 0); count = $accounts.Count }
+    Send-Json $stream 200 'OK' @{ ok = $true; hasAccounts = ($accounts.Count -gt 0) }
     return
   }
 
@@ -413,9 +745,12 @@ if (-not $lanIP) { $lanIP = "unknown" }
 $tcpListener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Any, $Port)
 $tcpListener.Start()
 
+$setupCode = Get-OrCreateAdminSetupCode
 Write-Host "My Wallet PWA server running (Ctrl+C to stop)"
 Write-Host "  Local:   http://localhost:$Port/"
 Write-Host "  Mobile:  http://${lanIP}:$Port/"
+Write-Host "  Admin:   http://localhost:$Port/admin"
+if ($setupCode) { Write-Host "  Admin Setup Code (LAN): $setupCode" }
 if ($OpenBrowser) { Start-Process "http://localhost:$Port/" }
 
 try {
@@ -490,11 +825,13 @@ try {
       }
 
       if ($reqPath.StartsWith('/api/')) {
-        Handle-ApiRequest $stream $method $reqPath $queryStr $bodyText
+        $isLoopback = Is-ClientLoopback $client
+        Handle-ApiRequest $stream $method $reqPath $queryStr $bodyText $lines $isLoopback
         continue
       }
 
       if ($reqPath -eq '/' -or $reqPath -eq '') { $reqPath = '/index.html' }
+      elseif ($reqPath -eq '/admin' -or $reqPath -eq '/admin/') { $reqPath = '/admin.html' }
 
       $reqPath = [System.Uri]::UnescapeDataString($reqPath)
       $relPath = $reqPath.TrimStart('/').Replace('/', '\')

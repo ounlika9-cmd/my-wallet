@@ -1720,6 +1720,34 @@ button, input, select, textarea {
   min-width: 110px;
 }
 
+/* Admin User Rows */
+.admin-user-row {
+  background-color: var(--bg-card-alt);
+  background-image: var(--kbach-corners-bg);
+  background-position: var(--kbach-corners-pos);
+  background-size: 14px 14px;
+  background-repeat: no-repeat;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-user-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.admin-user-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 /* Mobile Edge-to-Edge Lock (< 540px) */
 @media (max-width: 539px) {
   html, body {
