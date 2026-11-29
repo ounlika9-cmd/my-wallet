@@ -41,6 +41,33 @@
     return String(raw || '').trim().toLowerCase();
   }
 
+  function normalizePhone(raw) {
+    let s = '';
+    const input = String(raw || '');
+    for (let i = 0; i < input.length; i++) {
+      const code = input.charCodeAt(i);
+      if (code >= 0x17e0 && code <= 0x17e9) {
+        s += String.fromCharCode(code - 0x17e0 + 0x30);
+      } else {
+        s += input[i];
+      }
+    }
+    s = s.replace(/[\s\-\.\(\)]/g, '');
+    if (s.startsWith('+855')) {
+      const rest = s.slice(4);
+      s = rest.startsWith('0') ? rest : `0${rest}`;
+    } else if (s.startsWith('855') && s.length >= 11) {
+      const rest = s.slice(3);
+      s = rest.startsWith('0') ? rest : `0${rest}`;
+    }
+    return /^\d{8,15}$/.test(s) ? s : '';
+  }
+
+  function normalizeGmail(raw) {
+    const s = String(raw || '').trim().toLowerCase();
+    return /^[a-z0-9][a-z0-9._%+-]*@(?:gmail|googlemail)\.com$/.test(s) ? s : '';
+  }
+
   function randomHex(byteLen) {
     const bytes = new Uint8Array(byteLen);
     if (globalScope.crypto && typeof globalScope.crypto.getRandomValues === 'function') {
@@ -194,6 +221,8 @@
       id: acc.id,
       username: acc.username,
       displayName: acc.displayName,
+      phone: acc.phone || '',
+      gmail: acc.gmail || '',
       avatar: storage ? getUserAvatar(storage, acc.id) : '',
       createdAt: acc.createdAt
     };
@@ -224,12 +253,16 @@
     const p = payload || {};
     const displayName = String(p.displayName || '').trim();
     const username = normalizeUsername(p.username);
+    const phone = normalizePhone(p.phone);
+    const gmail = normalizeGmail(p.gmail);
     const password = String(p.password || '');
     const initialUSD = Number(p.initialUSD);
     const initialKHR = Number(p.initialKHR);
 
     if (!displayName) throw new Error('ERR_DISPLAY_NAME');
     if (username.length < 3) throw new Error('ERR_USERNAME_SHORT');
+    if (!phone) throw new Error('ERR_PHONE_INVALID');
+    if (!gmail) throw new Error('ERR_GMAIL_INVALID');
     if (password.length < 4) throw new Error('ERR_PASSWORD_SHORT');
     if ((Number.isFinite(initialUSD) && initialUSD < 0) || (Number.isFinite(initialKHR) && initialKHR < 0)) {
       throw new Error('ERR_NEGATIVE_BALANCE');
@@ -250,7 +283,7 @@
     if (bankW) bankW.initialBalance = usdInit;
 
     const avatar = (typeof p.avatarDataUrl === 'string' && p.avatarDataUrl.startsWith('data:image/')) ? p.avatarDataUrl : '';
-    return { displayName, username, password, state, avatar };
+    return { displayName, username, phone, gmail, password, state, avatar };
   }
 
   function cacheSyncedAccount(storage, Engine, record) {
@@ -260,6 +293,8 @@
       id: record.id,
       username: normalizeUsername(record.username),
       displayName: record.displayName,
+      phone: record.phone ? normalizePhone(record.phone) : '',
+      gmail: record.gmail ? normalizeGmail(record.gmail) : '',
       salt: record.salt,
       passwordHash: record.passwordHash,
       createdAt: record.createdAt || Date.now()
@@ -297,11 +332,17 @@
   }
 
   async function registerAccount(storage, Engine, payload) {
-    const { displayName, username, password, state, avatar } = buildInitialRegistrationData(Engine, payload);
+    const { displayName, username, phone, gmail, password, state, avatar } = buildInitialRegistrationData(Engine, payload);
 
     const accounts = readAccounts(storage);
     if (accounts.some((a) => normalizeUsername(a.username) === username)) {
       throw new Error('ERR_USER_EXISTS');
+    }
+    if (accounts.some((a) => a.phone && normalizePhone(a.phone) === phone)) {
+      throw new Error('ERR_PHONE_EXISTS');
+    }
+    if (accounts.some((a) => a.gmail && normalizeGmail(a.gmail) === gmail)) {
+      throw new Error('ERR_GMAIL_EXISTS');
     }
 
     const salt = randomHex(16);
@@ -311,6 +352,8 @@
       id: userId,
       username,
       displayName,
+      phone,
+      gmail,
       salt,
       passwordHash,
       createdAt: Date.now()
@@ -337,7 +380,10 @@
 
   async function loginAccount(storage, Engine, credentials) {
     const creds = credentials || {};
-    const username = normalizeUsername(creds.username);
+    const rawId = String(creds.username || '');
+    const username = normalizeUsername(rawId);
+    const normPhone = normalizePhone(rawId);
+    const normGmail = normalizeGmail(rawId);
     const password = String(creds.password || '');
 
     if (!username || !password) {
@@ -345,7 +391,11 @@
     }
 
     const accounts = readAccounts(storage);
-    const found = accounts.find((a) => normalizeUsername(a.username) === username);
+    const found = accounts.find((a) =>
+      normalizeUsername(a.username) === username ||
+      (normPhone && a.phone && normalizePhone(a.phone) === normPhone) ||
+      (normGmail && a.gmail && normalizeGmail(a.gmail) === normGmail)
+    );
     if (!found) {
       throw new Error('ERR_INVALID_CREDENTIALS');
     }
@@ -480,7 +530,7 @@
   }
 
   async function registerWithSync(storage, Engine, payload) {
-    const { displayName, username, password, state, avatar } = buildInitialRegistrationData(Engine, payload);
+    const { displayName, username, phone, gmail, password, state, avatar } = buildInitialRegistrationData(Engine, payload);
     const salt = randomHex(16);
     const passwordHash = await hashPassword(password, salt);
     const userId = Engine.uid('usr');
@@ -490,6 +540,8 @@
       id: userId,
       username,
       displayName,
+      phone,
+      gmail,
       salt,
       passwordHash,
       createdAt,
@@ -498,8 +550,8 @@
     });
 
     if (remote.reached) {
-      if (remote.data.error === 'ERR_USER_EXISTS') {
-        throw new Error('ERR_USER_EXISTS');
+      if (['ERR_USER_EXISTS', 'ERR_PHONE_EXISTS', 'ERR_GMAIL_EXISTS', 'ERR_PHONE_INVALID', 'ERR_GMAIL_INVALID'].includes(remote.data.error)) {
+        throw new Error(remote.data.error);
       }
       if (!remote.ok) {
         throw new Error(remote.data.error || 'ERR_INVALID_CREDENTIALS');
@@ -508,6 +560,8 @@
         id: remote.data.account.id,
         username: remote.data.account.username,
         displayName: remote.data.account.displayName,
+        phone: remote.data.account.phone || phone,
+        gmail: remote.data.account.gmail || gmail,
         avatar: remote.data.account.avatar || '',
         salt,
         passwordHash,
@@ -534,6 +588,8 @@
           id: remote.data.account.id,
           username: remote.data.account.username,
           displayName: remote.data.account.displayName,
+          phone: remote.data.account.phone || '',
+          gmail: remote.data.account.gmail || '',
           avatar: remote.data.account.avatar || '',
           salt: remote.data.salt,
           passwordHash: remote.data.passwordHash,
@@ -585,20 +641,24 @@
     return changePassword(storage, userId, oldPassword, newPassword);
   }
 
-  async function requestPasswordReset(username, note) {
-    const cleanUser = normalizeUsername(username);
-    if (cleanUser.length < 3) {
-      throw new Error('ERR_USERNAME_SHORT');
+  async function requestAutoPasswordReset(phone, gmail) {
+    const cleanPhone = normalizePhone(phone);
+    const cleanGmail = normalizeGmail(gmail);
+    if (!cleanPhone) {
+      throw new Error('ERR_PHONE_INVALID');
     }
-    const remote = await apiRequest('./api/auth/request-reset', 'POST', {
-      username: cleanUser,
-      note: String(note || '').trim()
-    });
+    if (!cleanGmail) {
+      throw new Error('ERR_GMAIL_INVALID');
+    }
+    const remote = await apiRequest('./api/auth/auto-reset-password', 'POST', {
+      phone: cleanPhone,
+      gmail: cleanGmail
+    }, { timeoutMs: 18000 });
     if (!remote.reached) {
       throw new Error('ERR_SERVER_UNAVAILABLE');
     }
     if (!remote.ok) {
-      throw new Error(remote.data.error || 'ERR_USER_NOT_FOUND');
+      throw new Error(remote.data.error || 'ERR_ACCOUNT_CONTACT_MISMATCH');
     }
     return remote.data;
   }
@@ -613,6 +673,8 @@
     getUserAvatar,
     setUserAvatar,
     normalizeUsername,
+    normalizePhone,
+    normalizeGmail,
     sha256HexPureJs,
     hashPassword,
     hasAnyAccount,
@@ -630,7 +692,7 @@
     registerWithSync,
     loginWithSync,
     changePasswordWithSync,
-    requestPasswordReset
+    requestAutoPasswordReset
   };
 
   globalScope.WalletAuth = WalletAuth;

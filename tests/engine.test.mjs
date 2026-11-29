@@ -245,6 +245,8 @@ test('Auth isolates per-user balances, prevents duplicates, and persists session
   const userA = await Auth.registerAccount(memStorage, Engine, {
     displayName: 'Dara',
     username: 'Dara01',
+    phone: '012345678',
+    gmail: 'dara01@gmail.com',
     password: 'secret123',
     initialUSD: 250,
     initialKHR: 80000
@@ -258,7 +260,7 @@ test('Auth isolates per-user balances, prevents duplicates, and persists session
 
   // Duplicate username rejected
   await assert.rejects(
-    Auth.registerAccount(memStorage, Engine, { displayName: 'Dara2', username: 'dara01', password: 'abcd' }),
+    Auth.registerAccount(memStorage, Engine, { displayName: 'Dara2', username: 'dara01', phone: '015111222', gmail: 'dara2@gmail.com', password: 'abcd' }),
     /ERR_USER_EXISTS/
   );
 
@@ -270,6 +272,8 @@ test('Auth isolates per-user balances, prevents duplicates, and persists session
   const userB = await Auth.registerAccount(memStorage, Engine, {
     displayName: 'Bopha',
     username: 'bopha',
+    phone: '098765432',
+    gmail: 'bopha@gmail.com',
     password: 'pass999',
     initialUSD: 15,
     initialKHR: 12000
@@ -298,4 +302,58 @@ test('Auth isolates per-user balances, prevents duplicates, and persists session
   assert.equal(reLoggedA.account.avatar, 'data:image/jpeg;base64,USER_A_IMG');
   Auth.setUserAvatar(memStorage, loggedInA.account.id, '');
   assert.equal(Auth.getUserAvatar(memStorage, loggedInA.account.id), '');
+});
+
+test('Auth enforces unique phone/gmail (incl. Khmer numerals) and supports phone/gmail login', async () => {
+  const map = new Map();
+  const storage = {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => { map.set(k, String(v)); },
+    removeItem: (k) => { map.delete(k); }
+  };
+
+  assert.equal(Auth.normalizePhone('០១២-៣៤៥-៦៧៨'), '012345678');
+  assert.equal(Auth.normalizePhone('+855 12 345 678'), '012345678');
+  assert.equal(Auth.normalizeGmail('  Sokha.Test@Gmail.com '), 'sokha.test@gmail.com');
+
+  await Auth.registerAccount(storage, Engine, {
+    displayName: 'Sokha',
+    username: 'sokha01',
+    phone: '012345678',
+    gmail: 'sokha@gmail.com',
+    password: 'pass1234'
+  });
+
+  await assert.rejects(
+    Auth.registerAccount(storage, Engine, {
+      displayName: 'BadPhone', username: 'bad01', phone: '123', gmail: 'bad01@gmail.com', password: 'pass1234'
+    }),
+    /ERR_PHONE_INVALID/
+  );
+  await assert.rejects(
+    Auth.registerAccount(storage, Engine, {
+      displayName: 'BadGmail', username: 'bad02', phone: '099888777', gmail: 'bad@yahoo.com', password: 'pass1234'
+    }),
+    /ERR_GMAIL_INVALID/
+  );
+  await assert.rejects(
+    Auth.registerAccount(storage, Engine, {
+      displayName: 'DupPhone', username: 'other01', phone: '០១២៣៤៥៦៧៨', gmail: 'other01@gmail.com', password: 'pass1234'
+    }),
+    /ERR_PHONE_EXISTS/
+  );
+  await assert.rejects(
+    Auth.registerAccount(storage, Engine, {
+      displayName: 'DupGmail', username: 'other02', phone: '077111222', gmail: 'SOKHA@gmail.com', password: 'pass1234'
+    }),
+    /ERR_GMAIL_EXISTS/
+  );
+
+  Auth.logoutSession(storage);
+  const byPhone = await Auth.loginAccount(storage, Engine, { username: '០១២៣៤៥៦៧៨', password: 'pass1234' });
+  assert.equal(byPhone.account.username, 'sokha01');
+
+  Auth.logoutSession(storage);
+  const byGmail = await Auth.loginAccount(storage, Engine, { username: 'SOKHA@gmail.com', password: 'pass1234' });
+  assert.equal(byGmail.account.username, 'sokha01');
 });

@@ -39,6 +39,8 @@
     avatarDataUrl: '',
     draftName: '',
     draftUser: '',
+    draftPhone: '',
+    draftGmail: '',
     draftUSD: '0',
     draftKHR: '0'
   };
@@ -132,10 +134,14 @@
   function captureAuthDrafts() {
     const nameEl = document.getElementById('auth-name');
     const userEl = document.getElementById('auth-user');
+    const phoneEl = document.getElementById('auth-phone');
+    const gmailEl = document.getElementById('auth-gmail');
     const usdEl = document.getElementById('auth-init-usd');
     const khrEl = document.getElementById('auth-init-khr');
     if (nameEl) authUi.draftName = nameEl.value;
     if (userEl) authUi.draftUser = userEl.value;
+    if (phoneEl) authUi.draftPhone = phoneEl.value;
+    if (gmailEl) authUi.draftGmail = gmailEl.value;
     if (usdEl) authUi.draftUSD = usdEl.value;
     if (khrEl) authUi.draftKHR = khrEl.value;
   }
@@ -144,6 +150,8 @@
     authUi.avatarDataUrl = '';
     authUi.draftName = '';
     authUi.draftUser = '';
+    authUi.draftPhone = '';
+    authUi.draftGmail = '';
     authUi.draftUSD = '0';
     authUi.draftKHR = '0';
   }
@@ -216,12 +224,19 @@
     const map = {
       ERR_DISPLAY_NAME: 'errDisplayName',
       ERR_USERNAME_SHORT: 'errUsernameShort',
+      ERR_PHONE_INVALID: 'errPhoneInvalid',
+      ERR_GMAIL_INVALID: 'errGmailInvalid',
       ERR_PASSWORD_SHORT: 'errPasswordShort',
       ERR_NEGATIVE_BALANCE: 'errNegativeBalance',
       ERR_USER_EXISTS: 'errUserExists',
+      ERR_PHONE_EXISTS: 'errPhoneExists',
+      ERR_GMAIL_EXISTS: 'errGmailExists',
       ERR_INVALID_CREDENTIALS: 'errInvalidCredentials',
       ERR_WRONG_OLD_PASSWORD: 'errWrongOldPassword',
       ERR_USER_NOT_FOUND: 'errUserNotFound',
+      ERR_ACCOUNT_CONTACT_MISMATCH: 'errAccountContactMismatch',
+      ERR_SMTP_NOT_CONFIGURED: 'errSmtpNotConfigured',
+      ERR_SMTP_SEND_FAILED: 'errSmtpSendFailed',
       ERR_SERVER_UNAVAILABLE: 'errServerUnavailable'
     };
     return t(map[code] || 'errInvalidCredentials');
@@ -376,9 +391,20 @@
           ` : ''}
 
           <div class="form-group">
-            <label for="auth-user">${escapeHtml(t('usernameLabel'))}</label>
-            <input id="auth-user" class="input" type="text" autocomplete="username" required value="${escapeHtml(authUi.draftUser)}" placeholder="${escapeHtml(t('usernamePlaceholder'))}" />
+            <label for="auth-user">${escapeHtml(isReg ? t('usernameLabel') : t('loginIdLabel'))}</label>
+            <input id="auth-user" class="input" type="text" autocomplete="username" required value="${escapeHtml(authUi.draftUser)}" placeholder="${escapeHtml(isReg ? t('usernamePlaceholder') : t('loginIdPlaceholder'))}" />
           </div>
+
+          ${isReg ? `
+            <div class="form-group">
+              <label for="auth-phone">📞 ${escapeHtml(t('phoneLabel'))}</label>
+              <input id="auth-phone" class="input" type="tel" autocomplete="tel" required value="${escapeHtml(authUi.draftPhone)}" placeholder="${escapeHtml(t('phonePlaceholder'))}" />
+            </div>
+            <div class="form-group">
+              <label for="auth-gmail">📧 ${escapeHtml(t('gmailLabel'))}</label>
+              <input id="auth-gmail" class="input" type="email" autocomplete="email" required value="${escapeHtml(authUi.draftGmail)}" placeholder="${escapeHtml(t('gmailPlaceholder'))}" />
+            </div>
+          ` : ''}
 
           <div class="form-group">
             <label for="auth-pass">${escapeHtml(t('passwordLabel'))}</label>
@@ -429,7 +455,9 @@
     const forgotBtn = document.getElementById('btn-forgot-password');
     if (forgotBtn) {
       forgotBtn.addEventListener('click', () => {
-        const prefillUser = (document.getElementById('auth-user') && document.getElementById('auth-user').value) || '';
+        const typedLogin = ((document.getElementById('auth-user') && document.getElementById('auth-user').value) || '').trim();
+        const prefillGmail = typedLogin.includes('@') ? typedLogin : '';
+        const prefillPhone = (!typedLogin.includes('@') && /[0-9០-៩]{6,}/.test(typedLogin)) ? typedLogin : '';
         openModal(`
           <div class="modal-header">
             <h3 class="modal-title">🔑 ${escapeHtml(t('forgotTitle'))}</h3>
@@ -441,12 +469,12 @@
           <div id="forgot-msg" class="auth-error hidden" style="margin-bottom:10px;"></div>
           <form id="forgot-form" class="form-stack">
             <div class="form-group">
-              <label for="forgot-user">${escapeHtml(t('usernameLabel'))}</label>
-              <input id="forgot-user" class="input" type="text" required value="${escapeHtml(prefillUser)}" placeholder="${escapeHtml(t('usernamePlaceholder'))}" />
+              <label for="forgot-phone">📞 ${escapeHtml(t('phoneLabel'))}</label>
+              <input id="forgot-phone" class="input" type="tel" autocomplete="tel" required value="${escapeHtml(prefillPhone)}" placeholder="${escapeHtml(t('phonePlaceholder'))}" />
             </div>
             <div class="form-group">
-              <label for="forgot-note">${escapeHtml(t('forgotNoteLabel'))}</label>
-              <input id="forgot-note" class="input" type="text" maxlength="140" placeholder="${escapeHtml(t('forgotNotePlaceholder'))}" />
+              <label for="forgot-gmail">📧 ${escapeHtml(t('gmailLabel'))}</label>
+              <input id="forgot-gmail" class="input" type="email" autocomplete="email" required value="${escapeHtml(prefillGmail)}" placeholder="${escapeHtml(t('gmailPlaceholder'))}" />
             </div>
             <div class="modal-footer">
               <button class="btn btn-secondary" data-action="close-modal" type="button">${escapeHtml(t('cancel'))}</button>
@@ -465,12 +493,13 @@
             msgEl.textContent = '';
           }
           try {
-            const u = document.getElementById('forgot-user').value;
-            const note = document.getElementById('forgot-note').value;
-            await A.requestPasswordReset(u, note);
+            const phone = document.getElementById('forgot-phone').value;
+            const gmail = document.getElementById('forgot-gmail').value;
+            const res = await A.requestAutoPasswordReset(phone, gmail);
+            const targetEmail = (res && res.sentTo) || gmail.trim();
             if (msgEl) {
               msgEl.className = 'auth-success';
-              msgEl.textContent = `✅ ${t('forgotSuccessMsg')}`;
+              msgEl.textContent = `✅ ${t('forgotSuccessMsg').replace('{email}', targetEmail)}`;
             }
             if (btn) btn.classList.add('hidden');
           } catch (err) {
@@ -512,11 +541,15 @@
       try {
         if (isReg) {
           const displayName = document.getElementById('auth-name').value;
+          const phone = document.getElementById('auth-phone').value;
+          const gmail = document.getElementById('auth-gmail').value;
           const initialUSD = Number(document.getElementById('auth-init-usd').value) || 0;
           const initialKHR = Number(document.getElementById('auth-init-khr').value) || 0;
           const res = await A.registerWithSync(localStorage, E, {
             displayName,
             username,
+            phone,
+            gmail,
             password,
             initialUSD,
             initialKHR,
@@ -2349,6 +2382,11 @@
               <div style="min-width:0;">
                 <div style="font-weight:800;font-size:0.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(currentAccount ? currentAccount.displayName : '')}</div>
                 <div style="font-size:0.74rem;color:var(--text-muted);">@${escapeHtml(currentAccount ? currentAccount.username : '')} · ${escapeHtml(t('accountSection'))}</div>
+                ${(currentAccount && (currentAccount.phone || currentAccount.gmail)) ? `
+                  <div style="font-size:0.72rem;color:var(--text-secondary);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                    ${currentAccount.phone ? `📞 ${escapeHtml(currentAccount.phone)}` : ''}${(currentAccount.phone && currentAccount.gmail) ? ' · ' : ''}${currentAccount.gmail ? `📧 ${escapeHtml(currentAccount.gmail)}` : ''}
+                  </div>
+                ` : ''}
               </div>
             </div>
             <button id="btn-logout" class="btn btn-danger btn-sm" type="button">🚪 ${escapeHtml(t('logoutBtn'))}</button>

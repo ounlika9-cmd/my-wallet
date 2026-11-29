@@ -228,6 +228,8 @@
         const userA = await Auth.registerAccount(memStorage, Engine, {
           displayName: 'Dara',
           username: 'Dara01',
+          phone: '012345678',
+          gmail: 'dara01@gmail.com',
           password: 'secret123',
           initialUSD: 250,
           initialKHR: 80000
@@ -241,6 +243,8 @@
         const userB = await Auth.registerAccount(memStorage, Engine, {
           displayName: 'Bopha',
           username: 'bopha',
+          phone: '098765432',
+          gmail: 'bopha@gmail.com',
           password: 'pass999',
           initialUSD: 15,
           initialKHR: 12000
@@ -263,6 +267,66 @@
         const khmerPure = Auth.sha256HexPureJs('salt123:សួរស្តី1234');
         const khmerWeb = await Auth.hashPassword('សួរស្តី1234', 'salt123');
         assertEqual(khmerPure, khmerWeb, 'Pure-JS SHA-256 equals hashPassword');
+      });
+
+      await runTest('Auth enforces unique phone/gmail (incl. Khmer numerals) and supports phone/gmail login', async () => {
+        const storeMap = new Map();
+        const mem2 = {
+          getItem: (k) => (storeMap.has(k) ? storeMap.get(k) : null),
+          setItem: (k, v) => { storeMap.set(k, String(v)); },
+          removeItem: (k) => { storeMap.delete(k); }
+        };
+        assertEqual(Auth.normalizePhone('០១២-៣៤៥-៦៧៨'), '012345678', 'Khmer numerals phone normalized');
+        assertEqual(Auth.normalizePhone('+855 12 345 678'), '012345678', '+855 phone normalized');
+        assertEqual(Auth.normalizeGmail('  Sokha.Test@Gmail.com '), 'sokha.test@gmail.com', 'Gmail normalized');
+
+        await Auth.registerAccount(mem2, Engine, {
+          displayName: 'Sokha',
+          username: 'sokha01',
+          phone: '012345678',
+          gmail: 'sokha@gmail.com',
+          password: 'pass1234'
+        });
+
+        let phoneInvalidErr = '';
+        try {
+          await Auth.registerAccount(mem2, Engine, {
+            displayName: 'Bad', username: 'bad01', phone: '123', gmail: 'bad01@gmail.com', password: 'pass1234'
+          });
+        } catch (e) { phoneInvalidErr = e.message; }
+        assertEqual(phoneInvalidErr, 'ERR_PHONE_INVALID', 'Rejects invalid phone');
+
+        let gmailInvalidErr = '';
+        try {
+          await Auth.registerAccount(mem2, Engine, {
+            displayName: 'Bad2', username: 'bad02', phone: '099888777', gmail: 'bad@yahoo.com', password: 'pass1234'
+          });
+        } catch (e) { gmailInvalidErr = e.message; }
+        assertEqual(gmailInvalidErr, 'ERR_GMAIL_INVALID', 'Rejects non-Gmail address');
+
+        let dupPhoneErr = '';
+        try {
+          await Auth.registerAccount(mem2, Engine, {
+            displayName: 'Other', username: 'other01', phone: '០១២៣៤៥៦៧៨', gmail: 'other01@gmail.com', password: 'pass1234'
+          });
+        } catch (e) { dupPhoneErr = e.message; }
+        assertEqual(dupPhoneErr, 'ERR_PHONE_EXISTS', 'Rejects duplicate phone across Khmer/ASCII digits');
+
+        let dupGmailErr = '';
+        try {
+          await Auth.registerAccount(mem2, Engine, {
+            displayName: 'Other2', username: 'other02', phone: '077111222', gmail: 'SOKHA@gmail.com', password: 'pass1234'
+          });
+        } catch (e) { dupGmailErr = e.message; }
+        assertEqual(dupGmailErr, 'ERR_GMAIL_EXISTS', 'Rejects duplicate Gmail case-insensitively');
+
+        Auth.logoutSession(mem2);
+        const byPhone = await Auth.loginAccount(mem2, Engine, { username: '០១២៣៤៥៦៧៨', password: 'pass1234' });
+        assertEqual(byPhone.account.username, 'sokha01', 'Login by Khmer-numeral phone succeeds');
+
+        Auth.logoutSession(mem2);
+        const byGmail = await Auth.loginAccount(mem2, Engine, { username: 'SOKHA@gmail.com', password: 'pass1234' });
+        assertEqual(byGmail.account.username, 'sokha01', 'Login by Gmail succeeds');
       });
 
       const passed = results.filter((r) => r.ok).length;

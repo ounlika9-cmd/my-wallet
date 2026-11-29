@@ -1,4 +1,4 @@
-param(
+﻿param(
   [int]$Port = 4173,
   [string]$Root = $PSScriptRoot,
   [switch]$OpenBrowser
@@ -68,12 +68,16 @@ public static class WalletServerCrypto {
 }
 "@
 
+try {
+  [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor [System.Net.SecurityProtocolType]::Tls12
+} catch {}
+
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $dataDir = Join-Path $Root '.wallet-data'
 $accountsFile = Join-Path $dataDir 'accounts.json'
 $adminFile = Join-Path $dataDir 'admin.json'
 $adminSetupCodeFile = Join-Path $dataDir 'admin-setup-code.txt'
-$resetRequestsFile = Join-Path $dataDir 'reset-requests.json'
+$smtpConfigFile = Join-Path $dataDir 'smtp.json'
 $adminSessions = @{}
 
 function Ensure-DataDir() {
@@ -164,48 +168,96 @@ function Get-ActiveAdminSession($lines) {
   return $null
 }
 
-function Read-ResetMap() {
-  $map = @{}
-  if (Test-Path $resetRequestsFile -PathType Leaf) {
-    $raw = [System.IO.File]::ReadAllText($resetRequestsFile, $utf8NoBom)
-    if ($raw.Trim()) {
-      $parsed = ConvertFrom-Json $raw
-      if ($null -ne $parsed) {
-        foreach ($prop in $parsed.PSObject.Properties) {
-          $map[$prop.Name] = @{
-            status      = [string]$prop.Value.status
-            note        = [string]$prop.Value.note
-            requestedAt = $prop.Value.requestedAt
-            issuedCode  = [string]$prop.Value.issuedCode
-            issuedAt    = $prop.Value.issuedAt
-          }
-        }
-      }
+function Read-SmtpConfig() {
+  if (Test-Path $smtpConfigFile -PathType Leaf) {
+    $raw = [System.IO.File]::ReadAllText($smtpConfigFile, $utf8NoBom)
+    if ($raw.Trim()) { return (ConvertFrom-Json $raw) }
+  }
+  return $null
+}
+
+function Write-SmtpConfig($cfg) {
+  Ensure-DataDir
+  $json = ConvertTo-Json -InputObject $cfg -Depth 4
+  [System.IO.File]::WriteAllText($smtpConfigFile, $json, $utf8NoBom)
+}
+
+function Normalize-Phone([string]$raw) {
+  if ($null -eq $raw) { return '' }
+  $sb = New-Object System.Text.StringBuilder
+  foreach ($ch in $raw.ToCharArray()) {
+    $code = [int][char]$ch
+    if ($code -ge 0x17E0 -and $code -le 0x17E9) {
+      $null = $sb.Append([char]($code - 0x17E0 + 0x30))
+    } else {
+      $null = $sb.Append($ch)
     }
   }
-  return $map
+  $s = ($sb.ToString() -replace '[\s\-\.\(\)]', '')
+  if ($s.StartsWith('+855')) {
+    $rest = $s.Substring(4)
+    $s = if ($rest.StartsWith('0')) { $rest } else { '0' + $rest }
+  } elseif ($s.StartsWith('855') -and $s.Length -ge 11) {
+    $rest = $s.Substring(3)
+    $s = if ($rest.StartsWith('0')) { $rest } else { '0' + $rest }
+  }
+  if ($s -match '^\d{8,15}$') { return $s }
+  return ''
 }
 
-function Write-ResetMap($map) {
-  Ensure-DataDir
-  if ($map.Count -eq 0) {
-    [System.IO.File]::WriteAllText($resetRequestsFile, '{}', $utf8NoBom)
-  } else {
-    $json = ConvertTo-Json -InputObject $map -Depth 6
-    [System.IO.File]::WriteAllText($resetRequestsFile, $json, $utf8NoBom)
+function Normalize-Gmail([string]$raw) {
+  if ($null -eq $raw) { return '' }
+  $s = $raw.Trim().ToLowerInvariant()
+  if ($s -match '^[a-z0-9][a-z0-9._%+\-]*@(?:gmail|googlemail)\.com$') {
+    return $s
+  }
+  return ''
+}
+
+function Send-GmailMessage($smtpCfg, [string]$toEmail, [string]$subject, [string]$htmlBody) {
+  $senderName = if ($smtpCfg.senderName) { [string]$smtpCfg.senderName } else { 'My Wallet' }
+  $msg = New-Object System.Net.Mail.MailMessage
+  $msg.From = New-Object System.Net.Mail.MailAddress([string]$smtpCfg.smtpUser, $senderName, [System.Text.Encoding]::UTF8)
+  $msg.To.Add($toEmail)
+  $msg.Subject = $subject
+  $msg.SubjectEncoding = [System.Text.Encoding]::UTF8
+  $msg.BodyEncoding = [System.Text.Encoding]::UTF8
+  $msg.IsBodyHtml = $true
+  $msg.Body = $htmlBody
+
+  $client = New-Object System.Net.Mail.SmtpClient('smtp.gmail.com', 587)
+  $client.EnableSsl = $true
+  $client.UseDefaultCredentials = $false
+  $client.Credentials = New-Object System.Net.NetworkCredential([string]$smtpCfg.smtpUser, [string]$smtpCfg.smtpPass)
+  $client.Timeout = 15000
+  try {
+    $client.Send($msg)
+  } finally {
+    $msg.Dispose()
+    $client.Dispose()
   }
 }
 
-function Generate-SixDigitCode() {
+function Generate-UniquePasscode($acc) {
   $bytes = New-Object byte[] 4
   $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
   try {
+    for ($attempt = 0; $attempt -lt 12; $attempt++) {
+      $rng.GetBytes($bytes)
+      $num = ([BitConverter]::ToUInt32($bytes, 0) % 90000000) + 10000000
+      $cand = [string]$num
+      if (Verify-AccountPassword $acc $cand) { continue }
+      if ($acc.lastAutoCodeHash) {
+        $checkPrev = [WalletServerCrypto]::Sha256Hex("auto:$($acc.id):$cand")
+        if ($checkPrev -eq [string]$acc.lastAutoCodeHash) { continue }
+      }
+      return $cand
+    }
     $rng.GetBytes($bytes)
+    return [string](([BitConverter]::ToUInt32($bytes, 0) % 90000000) + 10000000)
   } finally {
     $rng.Dispose()
   }
-  $num = ([BitConverter]::ToUInt32($bytes, 0) % 900000) + 100000
-  return [string]$num
 }
 
 function Safe-Id([string]$id) {
@@ -305,6 +357,8 @@ function Public-Account($acc) {
     id          = $acc.id
     username    = $acc.username
     displayName = $acc.displayName
+    phone       = if ($acc.phone) { [string]$acc.phone } else { '' }
+    gmail       = if ($acc.gmail) { [string]$acc.gmail } else { '' }
     avatar      = (Read-UserAvatar $acc.id)
     createdAt   = $acc.createdAt
   }
@@ -421,34 +475,26 @@ function Handle-AdminApiRequest($stream, [string]$method, [string]$reqPath, $lin
 
   if ($method -eq 'GET' -and $reqPath -eq '/api/admin/overview') {
     $accounts = Read-Accounts
-    $resetMap = Read-ResetMap
+    $smtpCfg = Read-SmtpConfig
     $usersOut = New-Object System.Collections.ArrayList
-    $pendingResets = 0
-    $activeTempCodes = 0
+    $autoResetCount = 0
     $usersWithAvatar = 0
 
     foreach ($acc in $accounts) {
       $av = Read-UserAvatar $acc.id
       $hasAv = [bool]$av
       if ($hasAv) { $usersWithAvatar++ }
-
-      $rInfo = if ($resetMap.ContainsKey($acc.id)) { $resetMap[$acc.id] } else { $null }
-      $resetStatus = if ($rInfo) { [string]$rInfo.status } else { '' }
-      $issuedCode = if ($rInfo) { [string]$rInfo.issuedCode } else { '' }
-      if ($resetStatus -eq 'pending') { $pendingResets++ }
-      if ($issuedCode) { $activeTempCodes++ }
+      if ($acc.lastAutoResetAt) { $autoResetCount++ }
 
       $null = $usersOut.Add(@{
-        id          = $acc.id
-        username    = $acc.username
-        displayName = $acc.displayName
-        createdAt   = $acc.createdAt
-        hasAvatar   = $hasAv
-        resetStatus = $resetStatus
-        resetNote   = if ($rInfo) { [string]$rInfo.note } else { '' }
-        requestedAt = if ($rInfo) { $rInfo.requestedAt } else { $null }
-        issuedCode  = $issuedCode
-        issuedAt    = if ($rInfo) { $rInfo.issuedAt } else { $null }
+        id              = $acc.id
+        username        = $acc.username
+        displayName     = $acc.displayName
+        phone           = if ($acc.phone) { [string]$acc.phone } else { '' }
+        gmail           = if ($acc.gmail) { [string]$acc.gmail } else { '' }
+        createdAt       = $acc.createdAt
+        hasAvatar       = $hasAv
+        lastAutoResetAt = $acc.lastAutoResetAt
       })
     }
 
@@ -456,54 +502,63 @@ function Handle-AdminApiRequest($stream, [string]$method, [string]$reqPath, $lin
       ok      = $true
       summary = @{
         totalUsers      = $accounts.Count
-        pendingResets   = $pendingResets
-        activeTempCodes = $activeTempCodes
+        autoResetCount  = $autoResetCount
         usersWithAvatar = $usersWithAvatar
+        smtpConfigured  = ($null -ne $smtpCfg -and [bool]$smtpCfg.smtpUser -and [bool]$smtpCfg.smtpPass)
+      }
+      smtp    = @{
+        configured = ($null -ne $smtpCfg -and [bool]$smtpCfg.smtpUser -and [bool]$smtpCfg.smtpPass)
+        smtpUser   = if ($smtpCfg) { [string]$smtpCfg.smtpUser } else { '' }
+        senderName = if ($smtpCfg -and $smtpCfg.senderName) { [string]$smtpCfg.senderName } else { 'My Wallet' }
       }
       users   = @($usersOut.ToArray())
     }
     return
   }
 
-  if ($method -eq 'POST' -and $reqPath -eq '/api/admin/issue-reset-code') {
-    $targetId = Safe-Id ([string]$payload.userId)
-    if (-not $targetId) {
-      Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_INVALID_PAYLOAD' }
+  if ($method -eq 'POST' -and $reqPath -eq '/api/admin/smtp') {
+    $smtpUser = Normalize-Gmail ([string]$payload.smtpUser)
+    $smtpPass = ([string]$payload.smtpPass).Replace(' ', '').Trim()
+    $senderName = ([string]$payload.senderName).Trim()
+    if (-not $senderName) { $senderName = 'My Wallet' }
+
+    $prevCfg = Read-SmtpConfig
+    if (-not $smtpPass -and $prevCfg -and $prevCfg.smtpPass) {
+      $smtpPass = [string]$prevCfg.smtpPass
+    }
+    if (-not $smtpUser) {
+      Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_GMAIL_INVALID' }
       return
     }
-    $accounts = Read-Accounts
-    $found = $accounts | Where-Object { $_.id -eq $targetId } | Select-Object -First 1
-    if (-not $found) {
-      Send-Json $stream 404 'Not Found' @{ ok = $false; error = 'ERR_NOT_FOUND' }
+    if (-not $smtpPass -or $smtpPass.Length -lt 8) {
+      Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_SMTP_PASS_INVALID' }
       return
     }
-    $customCode = ([string]$payload.customCode).Trim()
-    if ($customCode) {
-      if ($customCode.Length -lt 4) {
-        Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_PASSWORD_SHORT' }
-        return
-      }
-      $newCode = $customCode
-    } else {
-      $newCode = Generate-SixDigitCode
-    }
-    $newSalt = [WalletServerCrypto]::RandomHex(16)
-    $newHash = [WalletServerCrypto]::Sha256Hex("${newSalt}:${newCode}")
-    $found.salt = $newSalt
-    $found.passwordHash = $newHash
-    Write-Accounts $accounts
 
-    $resetMap = Read-ResetMap
-    $resetMap[$targetId] = @{
-      status      = 'issued'
-      note        = ''
-      requestedAt = if ($resetMap.ContainsKey($targetId)) { $resetMap[$targetId].requestedAt } else { $null }
-      issuedCode  = $newCode
-      issuedAt    = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    Write-SmtpConfig @{
+      smtpUser   = $smtpUser
+      smtpPass   = $smtpPass
+      senderName = $senderName
+      updatedAt  = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
     }
-    Write-ResetMap $resetMap
+    Send-Json $stream 200 'OK' @{ ok = $true; smtpUser = $smtpUser; senderName = $senderName }
+    return
+  }
 
-    Send-Json $stream 200 'OK' @{ ok = $true; userId = $targetId; code = $newCode }
+  if ($method -eq 'POST' -and $reqPath -eq '/api/admin/smtp-test') {
+    $smtpCfg = Read-SmtpConfig
+    if ($null -eq $smtpCfg -or -not $smtpCfg.smtpUser -or -not $smtpCfg.smtpPass) {
+      Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_SMTP_NOT_CONFIGURED' }
+      return
+    }
+    $toEmail = if ($payload -and $payload.toEmail) { Normalize-Gmail ([string]$payload.toEmail) } else { [string]$smtpCfg.smtpUser }
+    if (-not $toEmail) { $toEmail = [string]$smtpCfg.smtpUser }
+    try {
+      Send-GmailMessage $smtpCfg $toEmail 'My Wallet - Gmail SMTP Test' '<div style="font-family:sans-serif;padding:16px;"><h2>✅ Gmail SMTP ដំណើរការល្អ!</h2><p>ប្រព័ន្ធផ្ញើលេខកូដស្វ័យប្រវត្តិរបស់កម្មវិធី My Wallet ត្រូវបានតភ្ជាប់ជោគជ័យ។</p></div>'
+      Send-Json $stream 200 'OK' @{ ok = $true; sentTo = $toEmail }
+    } catch {
+      Send-Json $stream 502 'Bad Gateway' @{ ok = $false; error = 'ERR_SMTP_SEND_FAILED'; detail = $_.Exception.Message }
+    }
     return
   }
 
@@ -528,11 +583,6 @@ function Handle-AdminApiRequest($stream, [string]$method, [string]$reqPath, $lin
       return
     }
     Write-Accounts $kept
-    $resetMap = Read-ResetMap
-    if ($resetMap.ContainsKey($targetId)) {
-      $resetMap.Remove($targetId)
-      Write-ResetMap $resetMap
-    }
     $stPath = Get-StatePath $targetId
     if (Test-Path $stPath -PathType Leaf) { Remove-Item $stPath -Force -ErrorAction SilentlyContinue }
     $avPath = Get-AvatarPath $targetId
@@ -613,6 +663,8 @@ function Handle-ApiRequest($stream, [string]$method, [string]$reqPath, [string]$
   if ($method -eq 'POST' -and $reqPath -eq '/api/auth/register') {
     $username = Normalize-Username $payload.username
     $displayName = ([string]$payload.displayName).Trim()
+    $phone = Normalize-Phone ([string]$payload.phone)
+    $gmail = Normalize-Gmail ([string]$payload.gmail)
     $salt = [string]$payload.salt
     $passwordHash = [string]$payload.passwordHash
     $userId = Safe-Id ([string]$payload.id)
@@ -621,11 +673,26 @@ function Handle-ApiRequest($stream, [string]$method, [string]$reqPath, [string]$
       Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_INVALID_PAYLOAD' }
       return
     }
+    if (-not $phone) {
+      Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_PHONE_INVALID' }
+      return
+    }
+    if (-not $gmail) {
+      Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_GMAIL_INVALID' }
+      return
+    }
 
     $accounts = Read-Accounts
-    $dup = $accounts | Where-Object { (Normalize-Username $_.username) -eq $username } | Select-Object -First 1
-    if ($dup) {
+    if ($accounts | Where-Object { (Normalize-Username $_.username) -eq $username } | Select-Object -First 1) {
       Send-Json $stream 409 'Conflict' @{ ok = $false; error = 'ERR_USER_EXISTS' }
+      return
+    }
+    if ($accounts | Where-Object { $_.phone -and (Normalize-Phone $_.phone) -eq $phone } | Select-Object -First 1) {
+      Send-Json $stream 409 'Conflict' @{ ok = $false; error = 'ERR_PHONE_EXISTS' }
+      return
+    }
+    if ($accounts | Where-Object { $_.gmail -and (Normalize-Gmail $_.gmail) -eq $gmail } | Select-Object -First 1) {
+      Send-Json $stream 409 'Conflict' @{ ok = $false; error = 'ERR_GMAIL_EXISTS' }
       return
     }
 
@@ -633,6 +700,8 @@ function Handle-ApiRequest($stream, [string]$method, [string]$reqPath, [string]$
       id           = $userId
       username     = $username
       displayName  = $displayName
+      phone        = $phone
+      gmail        = $gmail
       salt         = $salt
       passwordHash = $passwordHash
       createdAt    = if ($payload.createdAt) { $payload.createdAt } else { [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() }
@@ -656,7 +725,10 @@ function Handle-ApiRequest($stream, [string]$method, [string]$reqPath, [string]$
   }
 
   if ($method -eq 'POST' -and $reqPath -eq '/api/auth/login') {
-    $username = Normalize-Username $payload.username
+    $rawId = [string]$payload.username
+    $username = Normalize-Username $rawId
+    $normPhone = Normalize-Phone $rawId
+    $normGmail = Normalize-Gmail $rawId
     $password = [string]$payload.password
     if (-not $username -or -not $password) {
       Send-Json $stream 401 'Unauthorized' @{ ok = $false; error = 'ERR_INVALID_CREDENTIALS'; reason = 'NOT_FOUND' }
@@ -664,7 +736,12 @@ function Handle-ApiRequest($stream, [string]$method, [string]$reqPath, [string]$
     }
 
     $accounts = Read-Accounts
-    $found = $accounts | Where-Object { (Normalize-Username $_.username) -eq $username } | Select-Object -First 1
+    $found = $accounts | Where-Object {
+      ((Normalize-Username $_.username) -eq $username) -or
+      ($normPhone -and $_.phone -and (Normalize-Phone $_.phone) -eq $normPhone) -or
+      ($normGmail -and $_.gmail -and (Normalize-Gmail $_.gmail) -eq $normGmail)
+    } | Select-Object -First 1
+
     if (-not $found) {
       Send-Json $stream 401 'Unauthorized' @{ ok = $false; error = 'ERR_INVALID_CREDENTIALS'; reason = 'NOT_FOUND' }
       return
@@ -693,6 +770,8 @@ function Handle-ApiRequest($stream, [string]$method, [string]$reqPath, [string]$
     }
     $userId = Safe-Id ([string]$acc.id)
     $username = Normalize-Username $acc.username
+    $phone = if ($acc.phone) { Normalize-Phone ([string]$acc.phone) } else { '' }
+    $gmail = if ($acc.gmail) { Normalize-Gmail ([string]$acc.gmail) } else { '' }
     $accounts = Read-Accounts
     $existing = $accounts | Where-Object { (Normalize-Username $_.username) -eq $username } | Select-Object -First 1
 
@@ -701,6 +780,8 @@ function Handle-ApiRequest($stream, [string]$method, [string]$reqPath, [string]$
         id           = $userId
         username     = $username
         displayName  = ([string]$acc.displayName).Trim()
+        phone        = $phone
+        gmail        = $gmail
         salt         = [string]$acc.salt
         passwordHash = [string]$acc.passwordHash
         createdAt    = if ($acc.createdAt) { $acc.createdAt } else { [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() }
@@ -713,7 +794,6 @@ function Handle-ApiRequest($stream, [string]$method, [string]$reqPath, [string]$
       return
     }
 
-    # Account already exists on server; ensure state exists if missing
     if ($existing.id -eq $userId -and $null -eq (Read-UserState $userId) -and $null -ne $payload.state) {
       Write-UserState $userId $payload.state
     }
@@ -775,39 +855,73 @@ function Handle-ApiRequest($stream, [string]$method, [string]$reqPath, [string]$
     $found.salt = $newSalt
     $found.passwordHash = $newHash
     Write-Accounts $accounts
-    $resetMap = Read-ResetMap
-    if ($resetMap.ContainsKey($userId)) {
-      $resetMap.Remove($userId)
-      Write-ResetMap $resetMap
-    }
     Send-Json $stream 200 'OK' @{ ok = $true; salt = $newSalt; passwordHash = $newHash }
     return
   }
 
-  if ($method -eq 'POST' -and $reqPath -eq '/api/auth/request-reset') {
-    $username = Normalize-Username $payload.username
-    $note = ([string]$payload.note).Trim()
-    if (-not $username) {
-      Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_USER_NOT_FOUND' }
+  if ($method -eq 'POST' -and $reqPath -eq '/api/auth/auto-reset-password') {
+    $phone = Normalize-Phone ([string]$payload.phone)
+    $gmail = Normalize-Gmail ([string]$payload.gmail)
+    if (-not $phone) {
+      Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_PHONE_INVALID' }
       return
     }
+    if (-not $gmail) {
+      Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_GMAIL_INVALID' }
+      return
+    }
+
+    $smtpCfg = Read-SmtpConfig
+    if ($null -eq $smtpCfg -or -not $smtpCfg.smtpUser -or -not $smtpCfg.smtpPass) {
+      Send-Json $stream 503 'Service Unavailable' @{ ok = $false; error = 'ERR_SMTP_NOT_CONFIGURED' }
+      return
+    }
+
     $accounts = Read-Accounts
-    $found = $accounts | Where-Object { (Normalize-Username $_.username) -eq $username } | Select-Object -First 1
+    $found = $accounts | Where-Object {
+      $_.phone -and $_.gmail -and
+      ((Normalize-Phone $_.phone) -eq $phone) -and
+      ((Normalize-Gmail $_.gmail) -eq $gmail)
+    } | Select-Object -First 1
+
     if (-not $found) {
-      Send-Json $stream 404 'Not Found' @{ ok = $false; error = 'ERR_USER_NOT_FOUND' }
+      Send-Json $stream 404 'Not Found' @{ ok = $false; error = 'ERR_ACCOUNT_CONTACT_MISMATCH' }
       return
     }
-    $resetMap = Read-ResetMap
-    $prev = if ($resetMap.ContainsKey([string]$found.id)) { $resetMap[[string]$found.id] } else { $null }
-    $resetMap[[string]$found.id] = @{
-      status      = 'pending'
-      note        = $note
-      requestedAt = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
-      issuedCode  = if ($prev) { [string]$prev.issuedCode } else { '' }
-      issuedAt    = if ($prev) { $prev.issuedAt } else { $null }
+
+    $newCode = Generate-UniquePasscode $found
+    $safeName = [System.Net.WebUtility]::HtmlEncode([string]$found.displayName)
+    $safeUser = [System.Net.WebUtility]::HtmlEncode([string]$found.username)
+    $subject = "My Wallet - លេខសម្ងាត់ថ្មីរបស់អ្នក ($($found.username))"
+    $htmlBody = @"
+<div style="font-family:'Kantumruy Pro',Arial,sans-serif;max-width:480px;margin:auto;border:1px solid #9ccbf7;border-radius:16px;padding:20px;background:#f5faff;color:#0d2b4e;">
+  <h2 style="margin:0 0 8px;color:#1d75d8;">🔑 លេខសម្ងាត់ថ្មី • New Passcode</h2>
+  <p style="margin:0 0 12px;">សួរស្តី <strong>$safeName</strong> (@$safeUser)!</p>
+  <p style="margin:0 0 14px;">ប្រព័ន្ធបានបង្កើតលេខសម្ងាត់ថ្មីដោយស្វ័យប្រវត្តិសម្រាប់គណនីរបស់អ្នក៖</p>
+  <div style="background:#ffffff;border:2px dashed #3182e0;border-radius:12px;padding:14px;text-align:center;font-size:26px;font-weight:800;letter-spacing:4px;color:#145eb8;margin-bottom:14px;">$newCode</div>
+  <p style="margin:0;font-size:13px;color:#4f77a3;">សូមប្រើលេខកូដនេះដើម្បីចូលប្រើកម្មវិធីវិញ រួចអ្នកអាចផ្លាស់ប្តូរលេខសម្ងាត់ផ្ទាល់ខ្លួនក្នុង Settings បានគ្រប់ពេល។</p>
+</div>
+"@
+
+    try {
+      Send-GmailMessage $smtpCfg $gmail $subject $htmlBody
+    } catch {
+      Send-Json $stream 502 'Bad Gateway' @{ ok = $false; error = 'ERR_SMTP_SEND_FAILED'; detail = $_.Exception.Message }
+      return
     }
-    Write-ResetMap $resetMap
-    Send-Json $stream 200 'OK' @{ ok = $true; displayName = $found.displayName }
+
+    $newSalt = [WalletServerCrypto]::RandomHex(16)
+    $newHash = [WalletServerCrypto]::Sha256Hex("${newSalt}:${newCode}")
+    $nowMs = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    $codeFingerprint = [WalletServerCrypto]::Sha256Hex("auto:$($found.id):$newCode")
+
+    $found.salt = $newSalt
+    $found.passwordHash = $newHash
+    $found | Add-Member -NotePropertyName 'lastAutoResetAt' -NotePropertyValue $nowMs -Force
+    $found | Add-Member -NotePropertyName 'lastAutoCodeHash' -NotePropertyValue $codeFingerprint -Force
+    Write-Accounts $accounts
+
+    Send-Json $stream 200 'OK' @{ ok = $true; sentTo = $gmail }
     return
   }
 
