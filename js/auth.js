@@ -641,9 +641,13 @@
     return changePassword(storage, userId, oldPassword, newPassword);
   }
 
-  async function requestAutoPasswordReset(phone, gmail) {
+  async function requestAutoPasswordReset(username, phone, gmail) {
+    const cleanUser = normalizeUsername(username);
     const cleanPhone = normalizePhone(phone);
     const cleanGmail = normalizeGmail(gmail);
+    if (!cleanUser || cleanUser.length < 3) {
+      throw new Error('ERR_USERNAME_SHORT');
+    }
     if (!cleanPhone) {
       throw new Error('ERR_PHONE_INVALID');
     }
@@ -651,9 +655,10 @@
       throw new Error('ERR_GMAIL_INVALID');
     }
     const remote = await apiRequest('./api/auth/auto-reset-password', 'POST', {
+      username: cleanUser,
       phone: cleanPhone,
       gmail: cleanGmail
-    }, { timeoutMs: 18000 });
+    });
     if (!remote.reached) {
       throw new Error('ERR_SERVER_UNAVAILABLE');
     }

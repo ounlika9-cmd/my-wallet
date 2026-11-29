@@ -7,7 +7,7 @@
   const STRINGS = {
     km: {
       title: 'ផ្ទាំងគ្រប់គ្រងអេតមីន',
-      subtitle: 'គ្រប់គ្រងអ្នកប្រើប្រាស់ និងប្រព័ន្ធផ្ញើកូដស្វ័យប្រវត្តិ',
+      subtitle: 'គ្រប់គ្រងអ្នកប្រើប្រាស់កម្មវិធី (សម្រាប់តែអេតមីន)',
       backToApp: 'ត្រឡប់ទៅកម្មវិធី',
       logout: 'ចាកចេញ',
       refresh: 'ផ្ទុកឡើងវិញ',
@@ -27,34 +27,15 @@
       loginSubtitle: 'ចូលសម្រាប់អ្នកគ្រប់គ្រងប្រព័ន្ធតែប៉ុណ្ណោះ។',
       loginBtn: 'ចូលផ្ទាំងអេតមីន',
       totalUsers: 'អ្នកប្រើប្រាស់សរុប',
-      autoResets: 'ផ្ញើកូដអូតូសរុប',
-      smtpStatus: 'ស្ថានភាព Gmail អូតូ',
+      autoResets: 'បង្កើតកូដអូតូ',
       usersWithAvatar: 'មានរូបភាពប្រវត្តិរូប',
-      smtpReady: 'ភ្ជាប់រួចរាល់',
-      smtpMissing: 'មិនទាន់ភ្ជាប់',
-      privacyNote: '🔒 ដើម្បីភាពឯកជនភាព អេតមីនមិនអាចមើលឃើញសមតុល្យលុយ កាបូប ឬប្រតិបត្តិការរបស់អ្នកប្រើប្រាស់ឡើយ។',
-      smtpCardTitle: 'ប្រព័ន្ធផ្ញើលេខកូដសម្ងាត់អូតូ (Gmail SMTP)',
-      smtpCardSub: 'កំណត់ Gmail ម្តងជាស្រេច ដើម្បីឱ្យកម្មវិធីបង្កើតលេខកូដ 8 ខ្ទង់ខុសៗគ្នា ហើយផ្ញើទៅ Gmail អតិថិជនដោយស្វ័យប្រវត្តិ (មិនបាច់ចុច Accept ទេ)។',
-      smtpUserLabel: 'Gmail សម្រាប់ផ្ញើចេញ (Sender Gmail)',
-      smtpUserPlaceholder: 'ឧ. mywallet.service@gmail.com',
-      smtpPassLabel: 'Google App Password (16 ខ្ទង់)',
-      smtpPassPlaceholder: 'បញ្ចូល App Password (ឧ. abcd efgh ijkl mnop)',
-      smtpSenderLabel: 'ឈ្មោះអ្នកផ្ញើ (Sender Name)',
-      smtpSenderPlaceholder: 'កាបូបលុយខ្ញុំ',
-      smtpSaveBtn: 'រក្សាទុកការកំណត់ Gmail',
-      smtpTestLabel: 'សាកល្បងផ្ញើអ៊ីមែល (មិនប៉ះពាល់ទិន្នន័យ)',
-      smtpTestPlaceholder: 'Gmail ទទួលសាកល្បង (ទុកទំនេរដើម្បីផ្ញើទៅ Sender Gmail)',
-      smtpTestBtn: 'ផ្ញើសាកល្បង',
-      smtpSaved: 'បានរក្សាទុកការកំណត់ Gmail SMTP រួចរាល់!',
-      smtpTestSent: 'បានផ្ញើអ៊ីមែលសាកល្បងជោគជ័យទៅ {email}',
-      smtpHelpTitle: 'វិធីយក Google App Password',
-      smtpHelpSteps: '1) បើក 2-Step Verification នៅលើគណនី Google > Security។ 2) ចូល App passwords > បង្កើតឈ្មោះ "My Wallet" > ចម្លងកូដ 16 តួមកដាក់ទីនេះ។',
+      privacyNote: '🔒 ដើម្បីភាពឯកជនភាព អេតមីនមិនអាចមើលឃើញសមតុល្យលុយ កាបូប ឬប្រតិបត្តិការរបស់អ្នកប្រើប្រាស់ឡើយ។ អតិថិជនអាចបង្កើតលេខកូដថ្មី ៨ ខ្ទង់ដោយស្វ័យប្រវត្តិផ្ទាល់ពីកម្មវិធី ដោយមិនបាច់រង់ចាំអេតមីន Accept ទេ។',
       usersTitle: 'បញ្ជីអ្នកប្រើប្រាស់កម្មវិធី',
       searchPlaceholder: 'ស្វែងរកតាមឈ្មោះ លេខទូរស័ព្ទ ឬ Gmail...',
       noUsers: 'មិនទាន់មានអ្នកប្រើប្រាស់ចុះឈ្មោះនៅឡើយទេ',
       noMatch: 'រកមិនឃើញអ្នកប្រើប្រាស់ត្រូវនឹងពាក្យស្វែងរកទេ',
       joinedAt: 'ចុះឈ្មោះ៖',
-      lastAutoReset: 'ផ្ញើកូដអូតូចុងក្រោយ៖',
+      lastAutoReset: 'បង្កើតកូដអូតូចុងក្រោយ៖',
       noContact: 'មិនទាន់មានព័ត៌មាន',
       deleteUser: 'លុប',
       confirmDeleteTitle: 'បញ្ជាក់ការលុបអ្នកប្រើប្រាស់',
@@ -72,23 +53,19 @@
       err_ERR_PASSWORD_SHORT: 'លេខសម្ងាត់ត្រូវមានយ៉ាងតិច 4 តួអក្សរ',
       err_ERR_INVALID_CREDENTIALS: 'ឈ្មោះគណនី ឬលេខសម្ងាត់អេតមីនមិនត្រឹមត្រូវទេ',
       err_ERR_UNAUTHORIZED: 'សម័យចូលប្រើផុតកំណត់ សូមចូលម្តងទៀត',
-      err_ERR_GMAIL_INVALID: 'សូមបញ្ចូលអាសយដ្ឋាន @gmail.com ឱ្យបានត្រឹមត្រូវ',
-      err_ERR_SMTP_PASS_INVALID: 'សូមបញ្ចូល Google App Password ឱ្យបានត្រឹមត្រូវ',
-      err_ERR_SMTP_NOT_CONFIGURED: 'មិនទាន់បានកំណត់ Gmail SMTP នៅឡើយទេ',
-      err_ERR_SMTP_SEND_FAILED: 'បរាជ័យក្នុងការផ្ញើអ៊ីមែល៖ ',
       err_ERR_WRONG_OLD_PASSWORD: 'លេខសម្ងាត់បច្ចុប្បន្នមិនត្រឹមត្រូវទេ',
       err_ERR_NOT_FOUND: 'រកមិនឃើញគណនីនេះទេ',
       err_GENERIC: 'មានបញ្ហាក្នុងការភ្ជាប់ទៅម៉ាស៊ីនមេ'
     },
     en: {
       title: 'Admin Console',
-      subtitle: 'User Directory & Automatic Passcode Email Service',
+      subtitle: 'User Directory (Admin Access Only)',
       backToApp: 'Open App',
       logout: 'Log Out',
       refresh: 'Refresh',
       changePass: 'Admin Password',
       setupTitle: 'Initial Admin Setup',
-      setupHint: 'Enter the one-time setup code printed in .wallet-data/admin-setup.txt on the server host.',
+      setupHint: 'Enter the one-time setup code printed in .wallet-data/admin-setup-code.txt on the server host.',
       setupCodeLabel: 'Setup Code',
       setupCodePlaceholder: 'Enter setup code from server',
       usernameLabel: 'Admin Username',
@@ -102,28 +79,9 @@
       loginSubtitle: 'Restricted to authorized administrators only.',
       loginBtn: 'Sign In as Admin',
       totalUsers: 'Total Users',
-      autoResets: 'Auto-Resets Sent',
-      smtpStatus: 'Auto Gmail Status',
+      autoResets: 'Auto-Resets Used',
       usersWithAvatar: 'With Profile Photo',
-      smtpReady: 'Configured',
-      smtpMissing: 'Not Set',
-      privacyNote: '🔒 Privacy enforced: user balances, wallets, and transactions are hidden from Admin.',
-      smtpCardTitle: 'Automatic Passcode Emailer (Gmail SMTP)',
-      smtpCardSub: 'Configure Gmail once so forgotten passcodes automatically generate a unique 8-digit password and email the user directly (no admin approval needed).',
-      smtpUserLabel: 'Sender Gmail Address',
-      smtpUserPlaceholder: 'e.g., mywallet.service@gmail.com',
-      smtpPassLabel: 'Google App Password (16 chars)',
-      smtpPassPlaceholder: 'Enter Google App Password (e.g., abcd efgh ijkl mnop)',
-      smtpSenderLabel: 'Email Sender Name',
-      smtpSenderPlaceholder: 'My Wallet',
-      smtpSaveBtn: 'Save Gmail SMTP Config',
-      smtpTestLabel: 'Send Test Email (does not alter any account)',
-      smtpTestPlaceholder: 'Test recipient Gmail (leave blank to send to Sender Gmail)',
-      smtpTestBtn: 'Send Test Email',
-      smtpSaved: 'Gmail SMTP settings saved!',
-      smtpTestSent: 'Test email sent successfully to {email}',
-      smtpHelpTitle: 'How to get a Google App Password',
-      smtpHelpSteps: '1) Enable 2-Step Verification in Google Account > Security. 2) Open App passwords > create "My Wallet" > paste the 16-character code here.',
+      privacyNote: '🔒 Privacy enforced: user balances, wallets, and transactions are hidden from Admin. Users generate unique 8-digit replacement passcodes automatically inside the app without admin approval.',
       usersTitle: 'Registered Users',
       searchPlaceholder: 'Search by name, username, phone, or Gmail...',
       noUsers: 'No registered users yet',
@@ -147,10 +105,6 @@
       err_ERR_PASSWORD_SHORT: 'Password must be at least 4 characters',
       err_ERR_INVALID_CREDENTIALS: 'Invalid admin username or password',
       err_ERR_UNAUTHORIZED: 'Session expired — please sign in again',
-      err_ERR_GMAIL_INVALID: 'Please enter a valid @gmail.com address',
-      err_ERR_SMTP_PASS_INVALID: 'Please enter a valid Google App Password',
-      err_ERR_SMTP_NOT_CONFIGURED: 'Gmail SMTP is not configured yet',
-      err_ERR_SMTP_SEND_FAILED: 'SMTP send failed: ',
       err_ERR_WRONG_OLD_PASSWORD: 'Current password is incorrect',
       err_ERR_NOT_FOUND: 'Account not found',
       err_GENERIC: 'Unable to reach server'
@@ -193,11 +147,9 @@
     });
   }
 
-  function errorMessage(errCode, detail) {
+  function errorMessage(errCode) {
     const key = `err_${errCode}`;
-    const base = (STRINGS[state.lang] && STRINGS[state.lang][key]) || t('err_GENERIC');
-    if (errCode === 'ERR_SMTP_SEND_FAILED' && detail) return `${base}${detail}`;
-    return base;
+    return (STRINGS[state.lang] && STRINGS[state.lang][key]) || t('err_GENERIC');
   }
 
   function showToast(msg) {
@@ -239,7 +191,6 @@
     }
     if (!res.ok || data.ok === false) {
       const err = new Error(data.error || `HTTP_${res.status}`);
-      err.detail = data.detail || '';
       err.status = res.status;
       throw err;
     }
@@ -267,14 +218,14 @@
             state.admin = null;
             state.overview = null;
           } else {
-            state.error = errorMessage(err.message, err.detail);
+            state.error = errorMessage(err.message);
           }
         }
       } else {
         state.overview = null;
       }
     } catch (err) {
-      state.error = errorMessage(err.message, err.detail);
+      state.error = errorMessage(err.message);
     }
     render();
   }
@@ -362,7 +313,7 @@
             await loadInitial();
           } catch (err) {
             confirmBtn.disabled = false;
-            showToast(`⚠️ ${errorMessage(err.message, err.detail)}`);
+            showToast(`⚠️ ${errorMessage(err.message)}`);
           }
         });
       });
@@ -455,7 +406,7 @@
         await loadInitial();
       } catch (err) {
         btn.disabled = false;
-        state.error = errorMessage(err.message, err.detail);
+        state.error = errorMessage(err.message);
         render();
       }
     });
@@ -503,7 +454,7 @@
       } catch (err) {
         btn.disabled = false;
         msgEl.className = 'auth-error';
-        msgEl.textContent = errorMessage(err.message, err.detail);
+        msgEl.textContent = errorMessage(err.message);
       }
     });
   }
@@ -511,8 +462,7 @@
   function renderDashboard() {
     const root = document.getElementById('admin-root');
     const ov = state.overview || {};
-    const summary = ov.summary || { totalUsers: 0, autoResetCount: 0, usersWithAvatar: 0, smtpConfigured: false };
-    const smtp = ov.smtp || { configured: false, smtpUser: '', senderName: '' };
+    const summary = ov.summary || { totalUsers: 0, autoResetCount: 0, usersWithAvatar: 0 };
     const adminName = (state.admin && (state.admin.displayName || state.admin.username)) || 'Admin';
 
     root.innerHTML = `
@@ -534,24 +484,18 @@
         </header>
 
         <main class="main-content" style="padding-bottom:28px;">
-          <div class="kpi-grid-2" style="margin-bottom:12px;">
+          <div class="kpi-grid-3" style="margin-bottom:12px;">
             <div class="stat-box">
-              <div style="font-size:0.74rem;color:var(--text-muted);font-weight:600;">👥 ${escapeHtml(t('totalUsers'))}</div>
-              <div id="kpi-total-users" style="font-size:1.35rem;font-weight:800;margin-top:4px;color:var(--primary);">${Number(summary.totalUsers) || 0}</div>
+              <div style="font-size:0.7rem;color:var(--text-muted);font-weight:600;">👥 ${escapeHtml(t('totalUsers'))}</div>
+              <div id="kpi-total-users" style="font-size:1.3rem;font-weight:800;margin-top:4px;color:var(--primary);">${Number(summary.totalUsers) || 0}</div>
             </div>
             <div class="stat-box">
-              <div style="font-size:0.74rem;color:var(--text-muted);font-weight:600;">🔑 ${escapeHtml(t('autoResets'))}</div>
-              <div id="kpi-auto-resets" style="font-size:1.35rem;font-weight:800;margin-top:4px;color:var(--income-color);">${Number(summary.autoResetCount) || 0}</div>
+              <div style="font-size:0.7rem;color:var(--text-muted);font-weight:600;">🔑 ${escapeHtml(t('autoResets'))}</div>
+              <div id="kpi-auto-resets" style="font-size:1.3rem;font-weight:800;margin-top:4px;color:var(--income-color);">${Number(summary.autoResetCount) || 0}</div>
             </div>
             <div class="stat-box">
-              <div style="font-size:0.74rem;color:var(--text-muted);font-weight:600;">📧 ${escapeHtml(t('smtpStatus'))}</div>
-              <div id="kpi-smtp-status" style="font-size:0.95rem;font-weight:800;margin-top:6px;color:${smtp.configured ? 'var(--income-color)' : 'var(--warning-color)'};">
-                ${smtp.configured ? `✅ ${escapeHtml(t('smtpReady'))}` : `⚠️ ${escapeHtml(t('smtpMissing'))}`}
-              </div>
-            </div>
-            <div class="stat-box">
-              <div style="font-size:0.74rem;color:var(--text-muted);font-weight:600;">🖼️ ${escapeHtml(t('usersWithAvatar'))}</div>
-              <div style="font-size:1.35rem;font-weight:800;margin-top:4px;">${Number(summary.usersWithAvatar) || 0}</div>
+              <div style="font-size:0.7rem;color:var(--text-muted);font-weight:600;">🖼️ ${escapeHtml(t('usersWithAvatar'))}</div>
+              <div style="font-size:1.3rem;font-weight:800;margin-top:4px;">${Number(summary.usersWithAvatar) || 0}</div>
             </div>
           </div>
 
@@ -560,44 +504,6 @@
               ${escapeHtml(t('privacyNote'))}
             </div>
           </div>
-
-          <section class="card" style="margin-bottom:12px;">
-            <div class="card-header">
-              <h2 class="card-title">📧 ${escapeHtml(t('smtpCardTitle'))}</h2>
-              <span class="badge ${smtp.configured ? 'badge-safe' : 'badge-warning'}">${escapeHtml(smtp.configured ? t('smtpReady') : t('smtpMissing'))}</span>
-            </div>
-            <p style="margin:0 0 10px;font-size:0.78rem;color:var(--text-secondary);line-height:1.45;">
-              ${escapeHtml(t('smtpCardSub'))}
-            </p>
-            <div id="adm-smtp-feedback" class="auth-error hidden" style="margin-bottom:10px;"></div>
-            <form id="adm-smtp-form" class="form-stack">
-              <div class="form-group">
-                <label for="adm-smtp-user">${escapeHtml(t('smtpUserLabel'))}</label>
-                <input id="adm-smtp-user" class="input" type="email" required value="${escapeHtml(smtp.smtpUser || '')}" placeholder="${escapeHtml(t('smtpUserPlaceholder'))}" />
-              </div>
-              <div class="form-group">
-                <label for="adm-smtp-pass">${escapeHtml(t('smtpPassLabel'))}</label>
-                <input id="adm-smtp-pass" class="input" type="password" autocomplete="new-password" required placeholder="${escapeHtml(t('smtpPassPlaceholder'))}" />
-              </div>
-              <div class="form-group">
-                <label for="adm-smtp-sender">${escapeHtml(t('smtpSenderLabel'))}</label>
-                <input id="adm-smtp-sender" class="input" type="text" value="${escapeHtml(smtp.senderName || 'កាបូបលុយខ្ញុំ')}" placeholder="${escapeHtml(t('smtpSenderPlaceholder'))}" />
-              </div>
-              <button id="adm-smtp-save" class="btn btn-primary" type="submit">💾 ${escapeHtml(t('smtpSaveBtn'))}</button>
-            </form>
-
-            <div style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--border-subtle);">
-              <label for="adm-smtp-test-to" style="display:block;font-size:0.76rem;font-weight:700;margin-bottom:6px;color:var(--text-secondary);">${escapeHtml(t('smtpTestLabel'))}</label>
-              <div style="display:flex;gap:8px;">
-                <input id="adm-smtp-test-to" class="input" type="email" value="${escapeHtml(smtp.smtpUser || '')}" placeholder="${escapeHtml(t('smtpTestPlaceholder'))}" style="flex:1;min-width:0;" />
-                <button id="adm-smtp-test-btn" class="btn btn-secondary btn-sm" type="button" style="white-space:nowrap;">✉️ ${escapeHtml(t('smtpTestBtn'))}</button>
-              </div>
-            </div>
-
-            <div style="margin-top:10px;padding:9px 11px;border-radius:10px;background:var(--bg-card-alt);font-size:0.74rem;color:var(--text-muted);line-height:1.45;">
-              <strong>💡 ${escapeHtml(t('smtpHelpTitle'))}:</strong> ${escapeHtml(t('smtpHelpSteps'))}
-            </div>
-          </section>
 
           <section class="card">
             <div class="card-header">
@@ -631,51 +537,6 @@
       state.admin = null;
       state.overview = null;
       render();
-    });
-
-    document.getElementById('adm-smtp-form').addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      const saveBtn = document.getElementById('adm-smtp-save');
-      const fb = document.getElementById('adm-smtp-feedback');
-      saveBtn.disabled = true;
-      fb.className = 'auth-error hidden';
-      try {
-        await api('./api/admin/smtp', {
-          method: 'POST',
-          body: JSON.stringify({
-            smtpUser: document.getElementById('adm-smtp-user').value,
-            smtpPass: document.getElementById('adm-smtp-pass').value,
-            senderName: document.getElementById('adm-smtp-sender').value
-          })
-        });
-        showToast(`✅ ${t('smtpSaved')}`);
-        await loadInitial();
-      } catch (err) {
-        saveBtn.disabled = false;
-        fb.className = 'auth-error';
-        fb.textContent = errorMessage(err.message, err.detail);
-      }
-    });
-
-    document.getElementById('adm-smtp-test-btn').addEventListener('click', async () => {
-      const testBtn = document.getElementById('adm-smtp-test-btn');
-      const fb = document.getElementById('adm-smtp-feedback');
-      testBtn.disabled = true;
-      fb.className = 'auth-error hidden';
-      try {
-        const toEmail = document.getElementById('adm-smtp-test-to').value.trim();
-        const res = await api('./api/admin/smtp-test', {
-          method: 'POST',
-          body: JSON.stringify({ toEmail })
-        });
-        fb.className = 'auth-success';
-        fb.textContent = `✅ ${t('smtpTestSent').replace('{email}', res.sentTo || toEmail)}`;
-      } catch (err) {
-        fb.className = 'auth-error';
-        fb.textContent = errorMessage(err.message, err.detail);
-      } finally {
-        testBtn.disabled = false;
-      }
     });
 
     document.getElementById('adm-search').addEventListener('input', (ev) => {

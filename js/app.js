@@ -235,8 +235,6 @@
       ERR_WRONG_OLD_PASSWORD: 'errWrongOldPassword',
       ERR_USER_NOT_FOUND: 'errUserNotFound',
       ERR_ACCOUNT_CONTACT_MISMATCH: 'errAccountContactMismatch',
-      ERR_SMTP_NOT_CONFIGURED: 'errSmtpNotConfigured',
-      ERR_SMTP_SEND_FAILED: 'errSmtpSendFailed',
       ERR_SERVER_UNAVAILABLE: 'errServerUnavailable'
     };
     return t(map[code] || 'errInvalidCredentials');
@@ -458,6 +456,7 @@
         const typedLogin = ((document.getElementById('auth-user') && document.getElementById('auth-user').value) || '').trim();
         const prefillGmail = typedLogin.includes('@') ? typedLogin : '';
         const prefillPhone = (!typedLogin.includes('@') && /[0-9០-៩]{6,}/.test(typedLogin)) ? typedLogin : '';
+        const prefillUser = (!typedLogin.includes('@') && !prefillPhone) ? typedLogin : '';
         openModal(`
           <div class="modal-header">
             <h3 class="modal-title">🔑 ${escapeHtml(t('forgotTitle'))}</h3>
@@ -467,7 +466,18 @@
             ${escapeHtml(t('forgotSubtitle'))}
           </p>
           <div id="forgot-msg" class="auth-error hidden" style="margin-bottom:10px;"></div>
+          <div id="forgot-result-box" class="hidden" style="margin-bottom:12px;padding:14px;border-radius:14px;background:var(--primary-soft);border:1.5px dashed var(--primary);text-align:center;">
+            <div id="forgot-new-passcode" style="font-size:1.65rem;font-weight:800;letter-spacing:4px;color:var(--primary);user-select:all;margin-bottom:10px;"></div>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+              <button id="btn-copy-passcode" class="btn btn-secondary btn-sm" type="button">📋 ${escapeHtml(t('copyCodeBtn'))}</button>
+              <button id="btn-fill-login" class="btn btn-primary btn-sm" type="button">➡️ ${escapeHtml(t('useCodeToLoginBtn'))}</button>
+            </div>
+          </div>
           <form id="forgot-form" class="form-stack">
+            <div class="form-group">
+              <label for="forgot-user">👤 ${escapeHtml(t('usernameLabel'))}</label>
+              <input id="forgot-user" class="input" type="text" autocomplete="username" required value="${escapeHtml(prefillUser)}" placeholder="${escapeHtml(t('usernamePlaceholder'))}" />
+            </div>
             <div class="form-group">
               <label for="forgot-phone">📞 ${escapeHtml(t('phoneLabel'))}</label>
               <input id="forgot-phone" class="input" type="tel" autocomplete="tel" required value="${escapeHtml(prefillPhone)}" placeholder="${escapeHtml(t('phonePlaceholder'))}" />
@@ -478,7 +488,7 @@
             </div>
             <div class="modal-footer">
               <button class="btn btn-secondary" data-action="close-modal" type="button">${escapeHtml(t('cancel'))}</button>
-              <button id="btn-forgot-submit" class="btn btn-primary" type="submit">📨 ${escapeHtml(t('forgotSubmitBtn'))}</button>
+              <button id="btn-forgot-submit" class="btn btn-primary" type="submit">🔑 ${escapeHtml(t('forgotSubmitBtn'))}</button>
             </div>
           </form>
         `);
@@ -487,21 +497,49 @@
           ev.preventDefault();
           const btn = document.getElementById('btn-forgot-submit');
           const msgEl = document.getElementById('forgot-msg');
+          const resBox = document.getElementById('forgot-result-box');
           if (btn) btn.disabled = true;
           if (msgEl) {
             msgEl.className = 'auth-error hidden';
             msgEl.textContent = '';
           }
+          if (resBox) resBox.classList.add('hidden');
           try {
+            const uname = document.getElementById('forgot-user').value;
             const phone = document.getElementById('forgot-phone').value;
             const gmail = document.getElementById('forgot-gmail').value;
-            const res = await A.requestAutoPasswordReset(phone, gmail);
-            const targetEmail = (res && res.sentTo) || gmail.trim();
+            const res = await A.requestAutoPasswordReset(uname, phone, gmail);
+            const code = (res && res.newPasscode) || '';
             if (msgEl) {
               msgEl.className = 'auth-success';
-              msgEl.textContent = `✅ ${t('forgotSuccessMsg').replace('{email}', targetEmail)}`;
+              msgEl.textContent = `✅ ${t('forgotSuccessMsg')}`;
             }
+            const codeEl = document.getElementById('forgot-new-passcode');
+            if (codeEl) codeEl.textContent = code;
+            if (resBox) resBox.classList.remove('hidden');
             if (btn) btn.classList.add('hidden');
+            const copyBtn = document.getElementById('btn-copy-passcode');
+            if (copyBtn) {
+              copyBtn.onclick = async () => {
+                try {
+                  if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(code);
+                  }
+                } catch (_) {}
+                showToast(`✅ ${t('codeCopiedToast')}`);
+              };
+            }
+            const fillBtn = document.getElementById('btn-fill-login');
+            if (fillBtn) {
+              fillBtn.onclick = () => {
+                const authUserInput = document.getElementById('auth-user');
+                const authPassInput = document.getElementById('auth-pass');
+                if (authUserInput) authUserInput.value = (res && res.username) || uname.trim();
+                if (authPassInput) authPassInput.value = code;
+                closeModal();
+                if (authPassInput) authPassInput.focus();
+              };
+            }
           } catch (err) {
             if (btn) btn.disabled = false;
             if (msgEl) {
