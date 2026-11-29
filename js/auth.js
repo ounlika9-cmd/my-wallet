@@ -585,6 +585,24 @@
     return changePassword(storage, userId, oldPassword, newPassword);
   }
 
+  async function requestPasswordReset(username, note) {
+    const cleanUser = normalizeUsername(username);
+    if (cleanUser.length < 3) {
+      throw new Error('ERR_USERNAME_SHORT');
+    }
+    const remote = await apiRequest('./api/auth/request-reset', 'POST', {
+      username: cleanUser,
+      note: String(note || '').trim()
+    });
+    if (!remote.reached) {
+      throw new Error('ERR_SERVER_UNAVAILABLE');
+    }
+    if (!remote.ok) {
+      throw new Error(remote.data.error || 'ERR_USER_NOT_FOUND');
+    }
+    return remote.data;
+  }
+
   const WalletAuth = {
     ACCOUNTS_KEY,
     SESSION_KEY,
@@ -611,7 +629,8 @@
     syncLocalAccountToServer,
     registerWithSync,
     loginWithSync,
-    changePasswordWithSync
+    changePasswordWithSync,
+    requestPasswordReset
   };
 
   globalScope.WalletAuth = WalletAuth;

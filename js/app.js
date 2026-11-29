@@ -220,7 +220,9 @@
       ERR_NEGATIVE_BALANCE: 'errNegativeBalance',
       ERR_USER_EXISTS: 'errUserExists',
       ERR_INVALID_CREDENTIALS: 'errInvalidCredentials',
-      ERR_WRONG_OLD_PASSWORD: 'errWrongOldPassword'
+      ERR_WRONG_OLD_PASSWORD: 'errWrongOldPassword',
+      ERR_USER_NOT_FOUND: 'errUserNotFound',
+      ERR_SERVER_UNAVAILABLE: 'errServerUnavailable'
     };
     return t(map[code] || 'errInvalidCredentials');
   }
@@ -404,6 +406,12 @@
           </button>
         </form>
 
+        ${!isReg ? `
+          <button id="btn-forgot-password" class="link-btn" type="button" style="text-align:center;font-size:0.8rem;padding:4px 0;">
+            🔑 ${escapeHtml(t('forgotPasswordLink'))}
+          </button>
+        ` : ''}
+
         <p class="auth-note">${escapeHtml(t('authRememberNote'))}</p>
       </div>
     `;
@@ -416,6 +424,64 @@
           if (!authUi.avatarDataUrl) syncAuthAvatarSlot();
         });
       }
+    }
+
+    const forgotBtn = document.getElementById('btn-forgot-password');
+    if (forgotBtn) {
+      forgotBtn.addEventListener('click', () => {
+        const prefillUser = (document.getElementById('auth-user') && document.getElementById('auth-user').value) || '';
+        openModal(`
+          <div class="modal-header">
+            <h3 class="modal-title">🔑 ${escapeHtml(t('forgotTitle'))}</h3>
+            <button class="icon-btn" data-action="close-modal" type="button">✕</button>
+          </div>
+          <p style="margin:0 0 12px;font-size:0.82rem;color:var(--text-secondary);line-height:1.45;">
+            ${escapeHtml(t('forgotSubtitle'))}
+          </p>
+          <div id="forgot-msg" class="auth-error hidden" style="margin-bottom:10px;"></div>
+          <form id="forgot-form" class="form-stack">
+            <div class="form-group">
+              <label for="forgot-user">${escapeHtml(t('usernameLabel'))}</label>
+              <input id="forgot-user" class="input" type="text" required value="${escapeHtml(prefillUser)}" placeholder="${escapeHtml(t('usernamePlaceholder'))}" />
+            </div>
+            <div class="form-group">
+              <label for="forgot-note">${escapeHtml(t('forgotNoteLabel'))}</label>
+              <input id="forgot-note" class="input" type="text" maxlength="140" placeholder="${escapeHtml(t('forgotNotePlaceholder'))}" />
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-secondary" data-action="close-modal" type="button">${escapeHtml(t('cancel'))}</button>
+              <button id="btn-forgot-submit" class="btn btn-primary" type="submit">📨 ${escapeHtml(t('forgotSubmitBtn'))}</button>
+            </div>
+          </form>
+        `);
+
+        document.getElementById('forgot-form').addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const btn = document.getElementById('btn-forgot-submit');
+          const msgEl = document.getElementById('forgot-msg');
+          if (btn) btn.disabled = true;
+          if (msgEl) {
+            msgEl.className = 'auth-error hidden';
+            msgEl.textContent = '';
+          }
+          try {
+            const u = document.getElementById('forgot-user').value;
+            const note = document.getElementById('forgot-note').value;
+            await A.requestPasswordReset(u, note);
+            if (msgEl) {
+              msgEl.className = 'auth-success';
+              msgEl.textContent = `✅ ${t('forgotSuccessMsg')}`;
+            }
+            if (btn) btn.classList.add('hidden');
+          } catch (err) {
+            if (btn) btn.disabled = false;
+            if (msgEl) {
+              msgEl.className = 'auth-error';
+              msgEl.textContent = authErrorToMessage(err && err.message);
+            }
+          }
+        });
+      });
     }
 
     document.getElementById('btn-auth-lang').addEventListener('click', () => {

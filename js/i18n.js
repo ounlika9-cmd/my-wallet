@@ -233,7 +233,16 @@
       welcomePrefix: 'សូមស្វាគមន៍!',
       welcomeSuffix: 'មកកាន់កាបូបលុយ',
       welcomeSubnote: 'ទិន្នន័យថវិកាផ្ទាល់ខ្លួនរបស់អ្នកត្រូវបានរៀបចំរួចរាល់',
-      welcomeContinueBtn: 'ចូលទៅកាន់កាបូបលុយ'
+      welcomeContinueBtn: 'ចូលទៅកាន់កាបូបលុយ',
+      forgotPasswordLink: 'ភ្លេច ឬបាត់បង់លេខកូដ? ស្នើលេខកូដថ្មី',
+      forgotTitle: 'ស្នើសុំលេខកូដថ្មីពីអេតមីន',
+      forgotSubtitle: 'បញ្ចូលឈ្មោះគណនីរបស់អ្នក ដើម្បីអោយអេតមីនចេញលេខកូដថ្មីសម្រាប់ចូលប្រើវិញ។',
+      forgotNoteLabel: 'កំណត់ចំណាំ / លេខទាក់ទង (បើមាន)',
+      forgotNotePlaceholder: 'ឧ. ភ្លេចលេខកូដចាស់ សូមផ្ញើតាម Telegram 012...',
+      forgotSubmitBtn: 'ផ្ញើសំណើទៅអេតមីន',
+      forgotSuccessMsg: 'បានផ្ញើសំណើទៅអេតមីនរួចរាល់! សូមទាក់ទងអេតមីនដើម្បីទទួលលេខកូដថ្មី រួចយកមកចូលប្រើនៅទីនេះ។',
+      errUserNotFound: 'រកមិនឃើញឈ្មោះគណនីនេះទេ — សូមពិនិត្យម្តងទៀត',
+      errServerUnavailable: 'មិនអាចភ្ជាប់ទៅ Server បានទេ សូមពិនិត្យការតភ្ជាប់អ៊ីនធឺណិត ឬ Wi-Fi'
     },
     en: {
       appName: 'My Wallet',
@@ -451,7 +460,16 @@
       welcomePrefix: 'Welcome!',
       welcomeSuffix: 'to My Wallet',
       welcomeSubnote: 'Your personal finances are ready and securely isolated',
-      welcomeContinueBtn: 'Open My Wallet'
+      welcomeContinueBtn: 'Open My Wallet',
+      forgotPasswordLink: 'Forgot or lost your passcode? Request a reset',
+      forgotTitle: 'Request New Passcode from Admin',
+      forgotSubtitle: 'Enter your username so the administrator can issue a new temporary passcode for you.',
+      forgotNoteLabel: 'Note / Contact info (optional)',
+      forgotNotePlaceholder: 'e.g., Forgot passcode, please contact 012...',
+      forgotSubmitBtn: 'Send Request to Admin',
+      forgotSuccessMsg: 'Request sent to the Admin! Ask the Admin for your new temporary passcode and sign in here.',
+      errUserNotFound: 'Username not found — please check and try again',
+      errServerUnavailable: 'Cannot reach the server — check your Wi-Fi connection'
     }
   };
 

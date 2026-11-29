@@ -160,6 +160,17 @@ button, input, select, textarea {
   font-weight: 600;
 }
 
+.auth-success {
+  background: var(--income-soft);
+  color: var(--income-color);
+  border: 1px solid rgba(5, 150, 105, 0.3);
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
 .auth-note {
   text-align: center;
   font-size: 0.75rem;
@@ -1746,6 +1757,19 @@ button, input, select, textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.admin-code-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 5px 9px;
+  font-size: 0.76rem;
+  font-weight: 700;
 }
 
 /* Mobile Edge-to-Edge Lock (< 540px) */

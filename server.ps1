@@ -73,6 +73,7 @@ $dataDir = Join-Path $Root '.wallet-data'
 $accountsFile = Join-Path $dataDir 'accounts.json'
 $adminFile = Join-Path $dataDir 'admin.json'
 $adminSetupCodeFile = Join-Path $dataDir 'admin-setup-code.txt'
+$resetRequestsFile = Join-Path $dataDir 'reset-requests.json'
 $adminSessions = @{}
 
 function Ensure-DataDir() {
@@ -163,55 +164,48 @@ function Get-ActiveAdminSession($lines) {
   return $null
 }
 
-function Get-UserStateStats($userId) {
-  $st = Read-UserState $userId
-  $walletCount = 0
-  $txCount = 0
-  $balKHR = 0.0
-  $balUSD = 0.0
-  if ($null -ne $st) {
-    $walletCurrMap = @{}
-    if ($st.wallets) {
-      foreach ($w in $st.wallets) {
-        $walletCount++
-        $curr = if ([string]$w.currency -eq 'KHR') { 'KHR' } else { 'USD' }
-        $walletCurrMap[[string]$w.id] = $curr
-        $initBal = 0.0
-        if ($null -ne $w.initialBalance) { $initBal = [double]$w.initialBalance }
-        if ($curr -eq 'KHR') { $balKHR += $initBal } else { $balUSD += $initBal }
-      }
-    }
-    if ($st.transactions) {
-      foreach ($tx in $st.transactions) {
-        $txCount++
-        $amt = 0.0
-        if ($null -ne $tx.amount) { $amt = [double]$tx.amount }
-        $curr = if ([string]$tx.currency -eq 'KHR') { 'KHR' } else { 'USD' }
-        if ($tx.type -eq 'income') {
-          if ($curr -eq 'KHR') { $balKHR += $amt } else { $balUSD += $amt }
-        } elseif ($tx.type -eq 'expense') {
-          if ($curr -eq 'KHR') { $balKHR -= $amt } else { $balUSD -= $amt }
-        } elseif ($tx.type -eq 'transfer') {
-          if ($curr -eq 'KHR') { $balKHR -= $amt } else { $balUSD -= $amt }
-          $toAmt = $amt
-          if ($null -ne $tx.toAmount) { $toAmt = [double]$tx.toAmount }
-          $toCurr = $curr
-          if ($tx.toCurrency) {
-            $toCurr = if ([string]$tx.toCurrency -eq 'KHR') { 'KHR' } else { 'USD' }
-          } elseif ($tx.toWalletId -and $walletCurrMap.ContainsKey([string]$tx.toWalletId)) {
-            $toCurr = $walletCurrMap[[string]$tx.toWalletId]
+function Read-ResetMap() {
+  $map = @{}
+  if (Test-Path $resetRequestsFile -PathType Leaf) {
+    $raw = [System.IO.File]::ReadAllText($resetRequestsFile, $utf8NoBom)
+    if ($raw.Trim()) {
+      $parsed = ConvertFrom-Json $raw
+      if ($null -ne $parsed) {
+        foreach ($prop in $parsed.PSObject.Properties) {
+          $map[$prop.Name] = @{
+            status      = [string]$prop.Value.status
+            note        = [string]$prop.Value.note
+            requestedAt = $prop.Value.requestedAt
+            issuedCode  = [string]$prop.Value.issuedCode
+            issuedAt    = $prop.Value.issuedAt
           }
-          if ($toCurr -eq 'KHR') { $balKHR += $toAmt } else { $balUSD += $toAmt }
         }
       }
     }
   }
-  return @{
-    walletCount = $walletCount
-    txCount     = $txCount
-    khr         = [Math]::Round($balKHR)
-    usd         = [Math]::Round($balUSD, 2)
+  return $map
+}
+
+function Write-ResetMap($map) {
+  Ensure-DataDir
+  if ($map.Count -eq 0) {
+    [System.IO.File]::WriteAllText($resetRequestsFile, '{}', $utf8NoBom)
+  } else {
+    $json = ConvertTo-Json -InputObject $map -Depth 6
+    [System.IO.File]::WriteAllText($resetRequestsFile, $json, $utf8NoBom)
   }
+}
+
+function Generate-SixDigitCode() {
+  $bytes = New-Object byte[] 4
+  $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+  try {
+    $rng.GetBytes($bytes)
+  } finally {
+    $rng.Dispose()
+  }
+  $num = ([BitConverter]::ToUInt32($bytes, 0) % 900000) + 100000
+  return [string]$num
 }
 
 function Safe-Id([string]$id) {
@@ -427,41 +421,89 @@ function Handle-AdminApiRequest($stream, [string]$method, [string]$reqPath, $lin
 
   if ($method -eq 'GET' -and $reqPath -eq '/api/admin/overview') {
     $accounts = Read-Accounts
+    $resetMap = Read-ResetMap
     $usersOut = New-Object System.Collections.ArrayList
-    $totalWallets = 0
-    $totalTx = 0
+    $pendingResets = 0
+    $activeTempCodes = 0
     $usersWithAvatar = 0
 
     foreach ($acc in $accounts) {
       $av = Read-UserAvatar $acc.id
       $hasAv = [bool]$av
       if ($hasAv) { $usersWithAvatar++ }
-      $stats = Get-UserStateStats $acc.id
-      $totalWallets += $stats.walletCount
-      $totalTx += $stats.txCount
+
+      $rInfo = if ($resetMap.ContainsKey($acc.id)) { $resetMap[$acc.id] } else { $null }
+      $resetStatus = if ($rInfo) { [string]$rInfo.status } else { '' }
+      $issuedCode = if ($rInfo) { [string]$rInfo.issuedCode } else { '' }
+      if ($resetStatus -eq 'pending') { $pendingResets++ }
+      if ($issuedCode) { $activeTempCodes++ }
+
       $null = $usersOut.Add(@{
         id          = $acc.id
         username    = $acc.username
         displayName = $acc.displayName
         createdAt   = $acc.createdAt
         hasAvatar   = $hasAv
-        walletCount = $stats.walletCount
-        txCount     = $stats.txCount
-        khr         = $stats.khr
-        usd         = $stats.usd
+        resetStatus = $resetStatus
+        resetNote   = if ($rInfo) { [string]$rInfo.note } else { '' }
+        requestedAt = if ($rInfo) { $rInfo.requestedAt } else { $null }
+        issuedCode  = $issuedCode
+        issuedAt    = if ($rInfo) { $rInfo.issuedAt } else { $null }
       })
     }
 
     Send-Json $stream 200 'OK' @{
       ok      = $true
       summary = @{
-        totalUsers        = $accounts.Count
-        totalWallets      = $totalWallets
-        totalTransactions = $totalTx
-        usersWithAvatar   = $usersWithAvatar
+        totalUsers      = $accounts.Count
+        pendingResets   = $pendingResets
+        activeTempCodes = $activeTempCodes
+        usersWithAvatar = $usersWithAvatar
       }
       users   = @($usersOut.ToArray())
     }
+    return
+  }
+
+  if ($method -eq 'POST' -and $reqPath -eq '/api/admin/issue-reset-code') {
+    $targetId = Safe-Id ([string]$payload.userId)
+    if (-not $targetId) {
+      Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_INVALID_PAYLOAD' }
+      return
+    }
+    $accounts = Read-Accounts
+    $found = $accounts | Where-Object { $_.id -eq $targetId } | Select-Object -First 1
+    if (-not $found) {
+      Send-Json $stream 404 'Not Found' @{ ok = $false; error = 'ERR_NOT_FOUND' }
+      return
+    }
+    $customCode = ([string]$payload.customCode).Trim()
+    if ($customCode) {
+      if ($customCode.Length -lt 4) {
+        Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_PASSWORD_SHORT' }
+        return
+      }
+      $newCode = $customCode
+    } else {
+      $newCode = Generate-SixDigitCode
+    }
+    $newSalt = [WalletServerCrypto]::RandomHex(16)
+    $newHash = [WalletServerCrypto]::Sha256Hex("${newSalt}:${newCode}")
+    $found.salt = $newSalt
+    $found.passwordHash = $newHash
+    Write-Accounts $accounts
+
+    $resetMap = Read-ResetMap
+    $resetMap[$targetId] = @{
+      status      = 'issued'
+      note        = ''
+      requestedAt = if ($resetMap.ContainsKey($targetId)) { $resetMap[$targetId].requestedAt } else { $null }
+      issuedCode  = $newCode
+      issuedAt    = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    }
+    Write-ResetMap $resetMap
+
+    Send-Json $stream 200 'OK' @{ ok = $true; userId = $targetId; code = $newCode }
     return
   }
 
@@ -486,6 +528,11 @@ function Handle-AdminApiRequest($stream, [string]$method, [string]$reqPath, $lin
       return
     }
     Write-Accounts $kept
+    $resetMap = Read-ResetMap
+    if ($resetMap.ContainsKey($targetId)) {
+      $resetMap.Remove($targetId)
+      Write-ResetMap $resetMap
+    }
     $stPath = Get-StatePath $targetId
     if (Test-Path $stPath -PathType Leaf) { Remove-Item $stPath -Force -ErrorAction SilentlyContinue }
     $avPath = Get-AvatarPath $targetId
@@ -728,7 +775,39 @@ function Handle-ApiRequest($stream, [string]$method, [string]$reqPath, [string]$
     $found.salt = $newSalt
     $found.passwordHash = $newHash
     Write-Accounts $accounts
+    $resetMap = Read-ResetMap
+    if ($resetMap.ContainsKey($userId)) {
+      $resetMap.Remove($userId)
+      Write-ResetMap $resetMap
+    }
     Send-Json $stream 200 'OK' @{ ok = $true; salt = $newSalt; passwordHash = $newHash }
+    return
+  }
+
+  if ($method -eq 'POST' -and $reqPath -eq '/api/auth/request-reset') {
+    $username = Normalize-Username $payload.username
+    $note = ([string]$payload.note).Trim()
+    if (-not $username) {
+      Send-Json $stream 400 'Bad Request' @{ ok = $false; error = 'ERR_USER_NOT_FOUND' }
+      return
+    }
+    $accounts = Read-Accounts
+    $found = $accounts | Where-Object { (Normalize-Username $_.username) -eq $username } | Select-Object -First 1
+    if (-not $found) {
+      Send-Json $stream 404 'Not Found' @{ ok = $false; error = 'ERR_USER_NOT_FOUND' }
+      return
+    }
+    $resetMap = Read-ResetMap
+    $prev = if ($resetMap.ContainsKey([string]$found.id)) { $resetMap[[string]$found.id] } else { $null }
+    $resetMap[[string]$found.id] = @{
+      status      = 'pending'
+      note        = $note
+      requestedAt = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+      issuedCode  = if ($prev) { [string]$prev.issuedCode } else { '' }
+      issuedAt    = if ($prev) { $prev.issuedAt } else { $null }
+    }
+    Write-ResetMap $resetMap
+    Send-Json $stream 200 'OK' @{ ok = $true; displayName = $found.displayName }
     return
   }
 

@@ -27,20 +27,32 @@
       refreshBtn: 'ផ្ទុកឡើងវិញ',
       logoutBtn: 'ចាកចេញ',
       totalUsers: 'អ្នកប្រើប្រាស់សរុប',
-      totalTx: 'ប្រតិបត្តិការសរុប',
-      totalWallets: 'កាបូបសរុប',
+      pendingResets: 'សំណើសុំលេខកូដ',
+      activeTempCodes: 'លេខកូដបណ្តោះអាសន្ន',
       withAvatar: 'មានរូបប្រវត្តិរូប',
       userListTitle: 'បញ្ជីអ្នកប្រើប្រាស់កម្មវិធី',
+      filterAll: 'ទាំងអស់',
+      filterPending: 'កំពុងស្នើលេខកូដ',
       searchUsers: 'ស្វែងរកតាមឈ្មោះ ឬឈ្មោះគណនី...',
       noUsersYet: 'មិនទាន់មានអ្នកប្រើប្រាស់ចុះឈ្មោះនៅឡើយទេ',
-      walletsUnit: 'កាបូប',
-      txUnit: 'ប្រតិបត្តិការ',
+      noPendingYet: 'មិនមានសំណើសុំលេខកូដថ្មីនៅឡើយទេ',
       joinedLabel: 'ចុះឈ្មោះ',
+      requestedAtLabel: 'បានស្នើ',
+      noteLabel: 'កំណត់ចំណាំ',
+      resetPendingBadge: 'កំពុងស្នើសុំលេខកូដថ្មី',
+      tempCodeLabel: 'លេខកូដបណ្តោះអាសន្ន',
+      privateCodeBadge: 'លេខកូដផ្ទាល់ខ្លួន (ឯកជន)',
+      copyCodeBtn: 'ចម្លង',
+      issueCodeBtn: 'ចេញលេខកូដថ្មី',
+      issueCodeModalTitle: 'ចេញលេខកូដថ្មីសម្រាប់អ្នកប្រើ',
+      issueCodeDesc: 'លេខកូដថ្មីនេះនឹងជំនួសលេខសម្ងាត់ចាស់ ដើម្បីអោយអ្នកប្រើចូលកម្មវិធីវិញបានភ្លាម (ពួកគេអាចប្តូរលេខកូដផ្ទាល់ខ្លួនវិញនៅក្នុង Settings)។',
+      issueCodeInputLabel: 'លេខកូដថ្មី (ទុកទំនេរដើម្បីបង្កើតស្វ័យប្រវត្តិ ៦ ខ្ទង់)',
+      issueCodePlaceholder: 'ទុកទំនេរ = បង្កើតស្វ័យប្រវត្តិ ឬវាយយ៉ាងតិច ៤ ខ្ទង់',
+      issueCodeConfirm: 'បង្កើត និងផ្តល់លេខកូដ',
       deleteUserBtn: 'លុប',
       confirmDeleteUser: 'តើអ្នកប្រាកដថាចង់លុបគណនីអ្នកប្រើប្រាស់នេះ និងទិន្នន័យទាំងអស់របស់គាត់មែនទេ?',
       cancel: 'បោះបង់',
       confirmDeleteBtn: 'លុបគណនី',
-      securityTitle: 'សុវត្ថិភាពអេតមីន',
       changePassTitle: 'ផ្លាស់ប្តូរលេខសម្ងាត់អេតមីន',
       oldPass: 'លេខសម្ងាត់ចាស់',
       newPass: 'លេខសម្ងាត់ថ្មី',
@@ -50,6 +62,8 @@
       toastPassUpdated: 'បានផ្លាស់ប្តូរលេខសម្ងាត់អេតមីនជោគជ័យ',
       toastUserDeleted: 'បានលុបគណនីអ្នកប្រើប្រាស់រួចរាល់',
       toastRefreshed: 'បានផ្ទុកទិន្នន័យថ្មីរួចរាល់',
+      toastCodeIssued: 'បានចេញលេខកូដថ្មីជោគជ័យ',
+      toastCodeCopied: 'បានចម្លងលេខកូដរួចរាល់',
       errInvalidCredentials: 'ឈ្មោះគណនី ឬលេខសម្ងាត់អេតមីនមិនត្រឹមត្រូវទេ',
       errInvalidSetupCode: 'កូដបើកសិទ្ធិអេតមីន (Setup Code) មិនត្រឹមត្រូវទេ',
       errUsernameShort: 'ឈ្មោះគណនីត្រូវមានយ៉ាងតិច ៣ តួអក្សរ',
@@ -80,20 +94,32 @@
       refreshBtn: 'Refresh',
       logoutBtn: 'Log Out',
       totalUsers: 'Total Users',
-      totalTx: 'Total Transactions',
-      totalWallets: 'Total Wallets',
+      pendingResets: 'Reset Requests',
+      activeTempCodes: 'Temp Codes Active',
       withAvatar: 'With Avatar',
       userListTitle: 'Registered Users',
+      filterAll: 'All',
+      filterPending: 'Reset Requested',
       searchUsers: 'Search by name or username...',
       noUsersYet: 'No registered users yet',
-      walletsUnit: 'wallets',
-      txUnit: 'txns',
+      noPendingYet: 'No pending passcode reset requests',
       joinedLabel: 'Joined',
+      requestedAtLabel: 'Requested',
+      noteLabel: 'Note',
+      resetPendingBadge: 'Passcode Reset Requested',
+      tempCodeLabel: 'Temporary Passcode',
+      privateCodeBadge: 'Personal Passcode (Private)',
+      copyCodeBtn: 'Copy',
+      issueCodeBtn: 'Issue New Code',
+      issueCodeModalTitle: 'Issue New Passcode',
+      issueCodeDesc: 'This new temporary passcode replaces the forgotten one so the user can log straight back in (and change it later in Settings).',
+      issueCodeInputLabel: 'New Passcode (leave blank for random 6 digits)',
+      issueCodePlaceholder: 'Blank = auto 6-digit code, or enter 4+ chars',
+      issueCodeConfirm: 'Issue Passcode',
       deleteUserBtn: 'Delete',
       confirmDeleteUser: 'Permanently delete this user account and all their wallet data?',
       cancel: 'Cancel',
       confirmDeleteBtn: 'Delete User',
-      securityTitle: 'Admin Security',
       changePassTitle: 'Change Admin Password',
       oldPass: 'Current password',
       newPass: 'New password',
@@ -103,6 +129,8 @@
       toastPassUpdated: 'Admin password updated',
       toastUserDeleted: 'User account removed',
       toastRefreshed: 'Data refreshed',
+      toastCodeIssued: 'New passcode issued',
+      toastCodeCopied: 'Passcode copied',
       errInvalidCredentials: 'Invalid admin username or password',
       errInvalidSetupCode: 'Invalid Admin Setup Code',
       errUsernameShort: 'Username must be at least 3 characters',
@@ -122,8 +150,9 @@
     isLocal: false,
     authenticated: false,
     admin: null,
-    summary: { totalUsers: 0, totalWallets: 0, totalTransactions: 0, usersWithAvatar: 0 },
+    summary: { totalUsers: 0, pendingResets: 0, activeTempCodes: 0, usersWithAvatar: 0 },
     users: [],
+    filter: 'all',
     search: '',
     error: ''
   };
@@ -222,17 +251,7 @@
     }
   }
 
-  function fmtKHR(n) {
-    return `${Math.round(Number(n) || 0).toLocaleString('en-US')} ៛`;
-  }
-
-  function fmtUSD(n) {
-    const val = Number(n) || 0;
-    const abs = Math.abs(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    return `${val < 0 ? '-' : ''}$${abs}`;
-  }
-
-  function closeConfirm() {
+  function closeModal() {
     document.getElementById('admin-modal-backdrop').classList.add('hidden');
     document.getElementById('admin-modal-sheet').innerHTML = '';
   }
@@ -252,14 +271,61 @@
       </div>
     `;
     backdrop.classList.remove('hidden');
-    document.getElementById('btn-adm-modal-close').onclick = closeConfirm;
-    document.getElementById('btn-adm-modal-cancel').onclick = closeConfirm;
+    document.getElementById('btn-adm-modal-close').onclick = closeModal;
+    document.getElementById('btn-adm-modal-cancel').onclick = closeModal;
     backdrop.onclick = (e) => {
-      if (e.target === backdrop) closeConfirm();
+      if (e.target === backdrop) closeModal();
     };
     document.getElementById('btn-adm-modal-ok').onclick = () => {
-      closeConfirm();
+      closeModal();
       onYes();
+    };
+  }
+
+  function openIssueCodeModal(userId, displayName, username) {
+    const backdrop = document.getElementById('admin-modal-backdrop');
+    const sheet = document.getElementById('admin-modal-sheet');
+    sheet.innerHTML = `
+      <div class="modal-header">
+        <h3 class="modal-title">🔑 ${escapeHtml(t('issueCodeModalTitle'))}</h3>
+        <button class="icon-btn" id="btn-issue-close" type="button">✕</button>
+      </div>
+      <div style="font-weight:700;font-size:0.88rem;margin-bottom:4px;">${escapeHtml(displayName)} <span style="color:var(--text-muted);font-weight:600;">(@${escapeHtml(username)})</span></div>
+      <p style="margin:0 0 12px;font-size:0.8rem;color:var(--text-secondary);line-height:1.45;">
+        ${escapeHtml(t('issueCodeDesc'))}
+      </p>
+      <form id="issue-code-form" class="form-stack">
+        <div class="form-group">
+          <label for="adm-custom-code">${escapeHtml(t('issueCodeInputLabel'))}</label>
+          <input id="adm-custom-code" class="input" type="text" placeholder="${escapeHtml(t('issueCodePlaceholder'))}" />
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" id="btn-issue-cancel" type="button">${escapeHtml(t('cancel'))}</button>
+          <button class="btn btn-primary" type="submit">🔑 ${escapeHtml(t('issueCodeConfirm'))}</button>
+        </div>
+      </form>
+    `;
+    backdrop.classList.remove('hidden');
+    document.getElementById('btn-issue-close').onclick = closeModal;
+    document.getElementById('btn-issue-cancel').onclick = closeModal;
+    backdrop.onclick = (e) => {
+      if (e.target === backdrop) closeModal();
+    };
+    document.getElementById('issue-code-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const customCode = document.getElementById('adm-custom-code').value.trim();
+      try {
+        const res = await api('./api/admin/issue-reset-code', 'POST', { userId, customCode });
+        if (res.ok) {
+          closeModal();
+          showToast(`${t('toastCodeIssued')}: ${res.data.code}`);
+          await refreshStatusAndOverview();
+        } else {
+          showToast(errMsg(res.data.error));
+        }
+      } catch (_) {
+        showToast(t('errGeneric'));
+      }
     };
   }
 
@@ -402,15 +468,47 @@
   function renderDashboard() {
     const root = document.getElementById('admin-root');
     const q = state.search.trim().toLowerCase();
-    const filteredUsers = state.users.filter((u) => {
-      if (!q) return true;
-      return String(u.displayName || '').toLowerCase().includes(q) ||
-        String(u.username || '').toLowerCase().includes(q);
-    });
+    const filteredUsers = state.users
+      .filter((u) => {
+        if (state.filter === 'pending' && u.resetStatus !== 'pending') return false;
+        if (!q) return true;
+        return String(u.displayName || '').toLowerCase().includes(q) ||
+          String(u.username || '').toLowerCase().includes(q);
+      })
+      .sort((a, b) => {
+        // Pending reset requests float to the top so Admin sees them first
+        const aPend = a.resetStatus === 'pending' ? 1 : 0;
+        const bPend = b.resetStatus === 'pending' ? 1 : 0;
+        if (aPend !== bPend) return bPend - aPend;
+        return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+      });
 
     const userCardsHtml = filteredUsers.length > 0
       ? filteredUsers.map((u) => {
           const initial = (String(u.displayName || u.username || '?').trim()[0] || '?').toUpperCase();
+          const isPending = u.resetStatus === 'pending';
+          const hasTemp = Boolean(u.issuedCode);
+
+          const pendingBanner = isPending ? `
+            <div class="alert-banner" style="padding:8px 10px;">
+              <div style="font-size:0.76rem;line-height:1.4;">
+                <div style="font-weight:800;color:#92400e;">🔔 ${escapeHtml(t('resetPendingBadge'))}</div>
+                <div style="color:var(--text-secondary);">
+                  ${escapeHtml(t('requestedAtLabel'))}: ${escapeHtml(formatDate(u.requestedAt))}
+                  ${u.resetNote ? ` · ${escapeHtml(t('noteLabel'))}: <strong>${escapeHtml(u.resetNote)}</strong>` : ''}
+                </div>
+              </div>
+            </div>
+          ` : '';
+
+          const codeStatusHtml = hasTemp
+            ? `<div class="admin-code-pill">
+                <span>🔑 ${escapeHtml(t('tempCodeLabel'))}:</span>
+                <strong style="letter-spacing:0.06em;font-size:0.9rem;">${escapeHtml(u.issuedCode)}</strong>
+                <button class="btn btn-secondary btn-sm" data-copy-code="${escapeHtml(u.issuedCode)}" type="button" style="padding:3px 8px;font-size:0.7rem;">📋 ${escapeHtml(t('copyCodeBtn'))}</button>
+              </div>`
+            : `<span class="badge badge-neutral">🔒 ${escapeHtml(t('privateCodeBadge'))}</span>`;
+
           return `
             <div class="admin-user-row">
               <div class="admin-user-head">
@@ -419,25 +517,26 @@
                     <span>${escapeHtml(initial)}</span>
                   </div>
                   <div style="min-width:0;">
-                    <div style="font-weight:800;font-size:0.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                    <div style="font-weight:800;font-size:0.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                       ${escapeHtml(u.displayName || u.username)}
                       ${u.hasAvatar ? '<span title="Profile Photo">🖼️</span>' : ''}
                     </div>
-                    <div style="font-size:0.74rem;color:var(--text-muted);">@${escapeHtml(u.username)} · ${escapeHtml(t('joinedLabel'))}: ${escapeHtml(formatDate(u.createdAt))}</div>
+                    <div style="font-size:0.75rem;color:var(--text-muted);">@${escapeHtml(u.username)} · ${escapeHtml(t('joinedLabel'))}: ${escapeHtml(formatDate(u.createdAt))}</div>
                   </div>
                 </div>
-                <button class="btn btn-danger btn-sm" data-del-user="${escapeHtml(u.id)}" data-del-name="${escapeHtml(u.displayName || u.username)}" type="button">🗑️ ${escapeHtml(t('deleteUserBtn'))}</button>
               </div>
-              <div class="admin-user-meta">
-                <span class="badge badge-primary">👛 ${u.walletCount || 0} ${escapeHtml(t('walletsUnit'))}</span>
-                <span class="badge badge-neutral">🧾 ${u.txCount || 0} ${escapeHtml(t('txUnit'))}</span>
-                <span class="badge badge-safe">${escapeHtml(fmtKHR(u.khr))}</span>
-                <span class="badge badge-safe">${escapeHtml(fmtUSD(u.usd))}</span>
+              ${pendingBanner}
+              <div class="admin-user-meta" style="align-items:center;justify-content:space-between;">
+                ${codeStatusHtml}
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button class="btn btn-primary btn-sm" data-issue-user="${escapeHtml(u.id)}" data-issue-name="${escapeHtml(u.displayName || u.username)}" data-issue-username="${escapeHtml(u.username)}" type="button">🔑 ${escapeHtml(t('issueCodeBtn'))}</button>
+                  <button class="btn btn-danger btn-sm" data-del-user="${escapeHtml(u.id)}" data-del-name="${escapeHtml(u.displayName || u.username)}" type="button">🗑️ ${escapeHtml(t('deleteUserBtn'))}</button>
+                </div>
               </div>
             </div>
           `;
         }).join('')
-      : `<div class="empty-state" style="padding:18px 8px;">👥 ${escapeHtml(t('noUsersYet'))}</div>`;
+      : `<div class="empty-state" style="padding:18px 8px;">${escapeHtml(state.filter === 'pending' ? t('noPendingYet') : t('noUsersYet'))}</div>`;
 
     root.innerHTML = `
       <div class="app-shell">
@@ -465,12 +564,12 @@
               <div class="stat-val" style="font-size:1.5rem;color:var(--primary);">${state.summary.totalUsers || 0}</div>
             </div>
             <div class="stat-box">
-              <div class="stat-label">🧾 ${escapeHtml(t('totalTx'))}</div>
-              <div class="stat-val" style="font-size:1.5rem;">${state.summary.totalTransactions || 0}</div>
+              <div class="stat-label">🔔 ${escapeHtml(t('pendingResets'))}</div>
+              <div class="stat-val" style="font-size:1.5rem;color:${state.summary.pendingResets > 0 ? 'var(--warning-color)' : 'var(--text-primary)'};">${state.summary.pendingResets || 0}</div>
             </div>
             <div class="stat-box">
-              <div class="stat-label">👛 ${escapeHtml(t('totalWallets'))}</div>
-              <div class="stat-val" style="font-size:1.35rem;">${state.summary.totalWallets || 0}</div>
+              <div class="stat-label">🔑 ${escapeHtml(t('activeTempCodes'))}</div>
+              <div class="stat-val" style="font-size:1.35rem;">${state.summary.activeTempCodes || 0}</div>
             </div>
             <div class="stat-box">
               <div class="stat-label">🖼️ ${escapeHtml(t('withAvatar'))}</div>
@@ -482,6 +581,10 @@
             <div class="card-header" style="margin-bottom:2px;">
               <h2 class="card-title">📋 ${escapeHtml(t('userListTitle'))} (${filteredUsers.length})</h2>
               <a href="./" class="link-btn" style="text-decoration:none;">← ${escapeHtml(t('backToApp'))}</a>
+            </div>
+            <div class="pill-filters">
+              <button class="filter-pill ${state.filter === 'all' ? 'active' : ''}" data-adm-filter="all" type="button">${escapeHtml(t('filterAll'))} (${state.summary.totalUsers || 0})</button>
+              <button class="filter-pill ${state.filter === 'pending' ? 'active' : ''}" data-adm-filter="pending" type="button">🔔 ${escapeHtml(t('filterPending'))} (${state.summary.pendingResets || 0})</button>
             </div>
             <input id="adm-search" class="input" type="search" value="${escapeHtml(state.search)}" placeholder="${escapeHtml(t('searchUsers'))}" />
             <div style="display:flex;flex-direction:column;gap:9px;">
@@ -526,6 +629,13 @@
       render();
     };
 
+    document.querySelectorAll('[data-adm-filter]').forEach((b) => {
+      b.onclick = () => {
+        state.filter = b.getAttribute('data-adm-filter');
+        render();
+      };
+    });
+
     const searchEl = document.getElementById('adm-search');
     searchEl.oninput = (e) => {
       state.search = e.target.value;
@@ -537,6 +647,27 @@
         next.setSelectionRange(pos, pos);
       }
     };
+
+    document.querySelectorAll('[data-copy-code]').forEach((btn) => {
+      btn.onclick = () => {
+        const code = btn.getAttribute('data-copy-code');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(() => showToast(t('toastCodeCopied'))).catch(() => {});
+        } else {
+          showToast(`${t('tempCodeLabel')}: ${code}`);
+        }
+      };
+    });
+
+    document.querySelectorAll('[data-issue-user]').forEach((btn) => {
+      btn.onclick = () => {
+        openIssueCodeModal(
+          btn.getAttribute('data-issue-user'),
+          btn.getAttribute('data-issue-name'),
+          btn.getAttribute('data-issue-username')
+        );
+      };
+    });
 
     document.querySelectorAll('[data-del-user]').forEach((btn) => {
       btn.onclick = () => {
