@@ -316,14 +316,23 @@
     welcomeTimer = setTimeout(() => closeWelcomeSplash(false), 4500);
   }
 
+  function formatWalletOptionLabel(w) {
+    if (!w) return '';
+    const raw = I.getWalletLabel(w, lang());
+    const badge = w.currency === 'USD' ? '($)' : '(៛)';
+    return /\((៛|\$|KHR|USD)\)\s*$/i.test(raw) ? raw : `${raw} ${badge}`;
+  }
+
   function enterAuthenticatedApp(sessionResult) {
     currentAccount = sessionResult.account;
     state = sessionResult.state;
+    const repaired = typeof E.ensureDualCurrencyAccounts === 'function' && E.ensureDualCurrencyAccounts(state);
     resetAuthDrafts();
     resetUiForSession();
     document.getElementById('auth-screen').classList.add('hidden');
     document.getElementById('auth-screen').innerHTML = '';
     document.getElementById('app').classList.remove('hidden');
+    if (repaired) saveState();
     render();
     showWelcomeSplash();
   }
@@ -813,7 +822,7 @@
       <button class="wallet-pill" data-action="open-wallets" type="button">
         <div class="wallet-pill-top">
           <span>${escapeHtml(entry.wallet.icon || '💳')}</span>
-          <span>${escapeHtml(I.getWalletLabel(entry.wallet, lang()))}</span>
+          <span>${escapeHtml(formatWalletOptionLabel(entry.wallet))}</span>
         </div>
         <div class="wallet-pill-bal">${escapeHtml(fmt(entry.balance, entry.wallet.currency))}</div>
       </button>
@@ -1696,6 +1705,9 @@
   }
 
   function openTransactionModal(txId, presetType) {
+    if (typeof E.ensureDualCurrencyAccounts === 'function' && E.ensureDualCurrencyAccounts(state)) {
+      saveState();
+    }
     const editing = txId ? state.transactions.find((item) => item.id === txId) : null;
     const defaultWallet = state.wallets[0];
     const secondWallet = state.wallets[1] || state.wallets[0];
@@ -1704,9 +1716,13 @@
     let draftCat = editing ? editing.categoryId : '';
     let draftAmount = editing ? String(editing.amount) : '';
     let draftDate = editing ? editing.date : E.makeDateString(ui.selectedYear, ui.selectedMonth, new Date().getDate());
-    let draftWalletId = editing ? editing.walletId : (defaultWallet ? defaultWallet.id : '');
-    let draftToWalletId = editing && editing.toWalletId ? editing.toWalletId : (secondWallet ? secondWallet.id : '');
     let draftCurr = editing ? editing.currency : (defaultWallet ? defaultWallet.currency : 'USD');
+    let draftWalletId = editing ? editing.walletId : (defaultWallet ? defaultWallet.id : '');
+    if (draftType !== 'transfer' && typeof E.findWalletForCurrency === 'function') {
+      const matchedInit = E.findWalletForCurrency(state.wallets, draftCurr, draftWalletId);
+      if (matchedInit) draftWalletId = matchedInit.id;
+    }
+    let draftToWalletId = editing && editing.toWalletId ? editing.toWalletId : (secondWallet ? secondWallet.id : '');
     let draftNote = editing ? (editing.note || '') : '';
 
     function syncDraftFromDom() {
@@ -1729,9 +1745,13 @@
       if (draftType !== 'transfer' && !filteredCats.some((c) => c.id === draftCat)) {
         draftCat = filteredCats[0] ? filteredCats[0].id : '';
       }
+      if (draftType !== 'transfer' && typeof E.findWalletForCurrency === 'function') {
+        const syncedW = E.findWalletForCurrency(state.wallets, draftCurr, draftWalletId);
+        if (syncedW) draftWalletId = syncedW.id;
+      }
 
       const walletOptions = state.wallets.map((w) =>
-        `<option value="${escapeHtml(w.id)}">${escapeHtml(w.icon)} ${escapeHtml(I.getWalletLabel(w, lang()))} (${w.currency})</option>`
+        `<option value="${escapeHtml(w.id)}">${escapeHtml(w.icon)} ${escapeHtml(formatWalletOptionLabel(w))}</option>`
       ).join('');
 
       const catChips = filteredCats.map((c) => `
@@ -1786,6 +1806,7 @@
             <div class="form-group">
               <label for="tx-wallet">${escapeHtml(t('wallet'))}</label>
               <select id="tx-wallet" class="select">${walletOptions}</select>
+              <div id="tx-curr-isolation-hint" style="margin-top:4px;font-size:0.74rem;font-weight:600;color:var(--primary);"></div>
             </div>
             <div class="form-group">
               <label>${escapeHtml(t('category'))}</label>
@@ -1825,6 +1846,12 @@
       const amountEl = document.getElementById('tx-amount');
       const currEl = document.getElementById('tx-currency');
 
+      function syncIsolationHint() {
+        const hintEl = document.getElementById('tx-curr-isolation-hint');
+        if (!hintEl || draftType === 'transfer') return;
+        hintEl.textContent = currEl.value === 'USD' ? `💵 ${t('usdIsolatedHint')}` : `🇰🇭 ${t('khrIsolatedHint')}`;
+      }
+
       function updateTransferPreview() {
         if (draftType !== 'transfer') return;
         const val = Number(amountEl.value) || 0;
@@ -1838,14 +1865,26 @@
       }
 
       amountEl.addEventListener('input', updateTransferPreview);
-      currEl.addEventListener('change', updateTransferPreview);
-      walletSel.addEventListener('change', () => {
-        if (!editing) {
-          const w = state.wallets.find((item) => item.id === walletSel.value);
-          if (w) {
-            currEl.value = w.currency;
-            updateTransferPreview();
+      currEl.addEventListener('change', () => {
+        if (draftType !== 'transfer' && typeof E.findWalletForCurrency === 'function') {
+          const matchedW = E.findWalletForCurrency(state.wallets, currEl.value, walletSel.value);
+          if (matchedW) {
+            walletSel.value = matchedW.id;
+            draftWalletId = matchedW.id;
           }
+          draftCurr = currEl.value;
+          syncIsolationHint();
+        }
+        updateTransferPreview();
+      });
+      walletSel.addEventListener('change', () => {
+        const w = state.wallets.find((item) => item.id === walletSel.value);
+        if (w && (draftType !== 'transfer' || !editing)) {
+          currEl.value = w.currency;
+          draftCurr = w.currency;
+          draftWalletId = w.id;
+          syncIsolationHint();
+          updateTransferPreview();
         }
       });
 
@@ -1858,6 +1897,7 @@
         });
       }
 
+      syncIsolationHint();
       updateTransferPreview();
 
       document.querySelectorAll('[data-tx-type]').forEach((btn) => {
@@ -1932,12 +1972,17 @@
             state.transactions.push(payload);
           }
         } else {
+          const chosenCurr = E.normalizeCurrency(currEl.value);
+          let targetW = state.wallets.find((w) => w.id === selectedWalletId);
+          if ((!targetW || targetW.currency !== chosenCurr) && typeof E.findWalletForCurrency === 'function') {
+            targetW = E.findWalletForCurrency(state.wallets, chosenCurr, selectedWalletId) || targetW;
+          }
           const payload = {
             id: editing ? editing.id : E.uid('tx'),
             type: draftType,
             amount: amt,
-            currency: currEl.value,
-            walletId: selectedWalletId,
+            currency: targetW ? targetW.currency : chosenCurr,
+            walletId: targetW ? targetW.id : selectedWalletId,
             categoryId: draftCat,
             date: selectedDate,
             note: document.getElementById('tx-note').value.trim(),
@@ -2174,7 +2219,7 @@
             <div class="form-group">
               <label for="rec-wallet">${escapeHtml(t('wallet'))}</label>
               <select id="rec-wallet" class="select">
-                ${state.wallets.map((w) => `<option value="${escapeHtml(w.id)}" ${w.id === selectedWal ? 'selected' : ''}>${escapeHtml(w.icon)} ${escapeHtml(I.getWalletLabel(w, lang()))}</option>`).join('')}
+                ${state.wallets.map((w) => `<option value="${escapeHtml(w.id)}" ${w.id === selectedWal ? 'selected' : ''}>${escapeHtml(w.icon)} ${escapeHtml(formatWalletOptionLabel(w))}</option>`).join('')}
               </select>
             </div>
             <div class="form-group">
@@ -2220,6 +2265,21 @@
         });
       });
 
+      const recCurrEl = document.getElementById('rec-curr');
+      const recWalEl = document.getElementById('rec-wallet');
+      if (recCurrEl && recWalEl && typeof E.findWalletForCurrency === 'function') {
+        const initMatched = E.findWalletForCurrency(state.wallets, recCurrEl.value, recWalEl.value);
+        if (initMatched) recWalEl.value = initMatched.id;
+        recCurrEl.addEventListener('change', () => {
+          const matched = E.findWalletForCurrency(state.wallets, recCurrEl.value, recWalEl.value);
+          if (matched) recWalEl.value = matched.id;
+        });
+        recWalEl.addEventListener('change', () => {
+          const w = state.wallets.find((item) => item.id === recWalEl.value);
+          if (w) recCurrEl.value = w.currency;
+        });
+      }
+
       document.getElementById('rec-freq').addEventListener('change', (e) => {
         draftFreq = e.target.value;
         renderForm();
@@ -2243,13 +2303,19 @@
           showToast(t('validationAmount'));
           return;
         }
+        const recChosenCurr = E.normalizeCurrency(document.getElementById('rec-curr').value);
+        const recRawWalId = document.getElementById('rec-wallet').value;
+        let recTargetW = state.wallets.find((w) => w.id === recRawWalId);
+        if ((!recTargetW || recTargetW.currency !== recChosenCurr) && typeof E.findWalletForCurrency === 'function') {
+          recTargetW = E.findWalletForCurrency(state.wallets, recChosenCurr, recRawWalId) || recTargetW;
+        }
         const payload = {
           id: editing ? editing.id : E.uid('rec'),
           title,
           type: draftType,
           amount: amt,
-          currency: document.getElementById('rec-curr').value,
-          walletId: document.getElementById('rec-wallet').value,
+          currency: recTargetW ? recTargetW.currency : recChosenCurr,
+          walletId: recTargetW ? recTargetW.id : recRawWalId,
           categoryId: document.getElementById('rec-cat').value,
           frequency: draftFreq,
           dayOfMonth: Math.max(1, Math.min(31, Number(document.getElementById('rec-day').value) || 1)),
@@ -2382,7 +2448,7 @@
               <div class="budget-cat-name">
                 <span style="font-size:1.25rem;">${escapeHtml(entry.wallet.icon)}</span>
                 <div>
-                  <div>${escapeHtml(I.getWalletLabel(entry.wallet, lang()))}</div>
+                  <div>${escapeHtml(formatWalletOptionLabel(entry.wallet))}</div>
                   <div style="font-size:0.72rem;font-weight:500;color:var(--text-muted);">${escapeHtml(t(entry.wallet.type))} · ${entry.wallet.currency}</div>
                 </div>
               </div>
@@ -2686,6 +2752,9 @@
       reader.onload = () => {
         try {
           state = E.parseAndValidateBackup(String(reader.result));
+          if (typeof E.ensureDualCurrencyAccounts === 'function') {
+            E.ensureDualCurrencyAccounts(state);
+          }
           saveState();
           closeModal();
           render();

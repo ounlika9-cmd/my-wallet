@@ -24,8 +24,10 @@
   ];
 
   const DEFAULT_WALLETS = [
-    { id: 'wal_cash', name: 'សាច់ប្រាក់', nameEn: 'Cash Wallet', type: 'cash', currency: 'KHR', initialBalance: 0, icon: '💵', color: '#10b981' },
-    { id: 'wal_bank', name: 'ធនាគារ (ABA)', nameEn: 'Bank Account', type: 'bank', currency: 'USD', initialBalance: 0, icon: '🏦', color: '#2563eb' }
+    { id: 'wal_cash', name: 'សាច់ប្រាក់ (៛)', nameEn: 'Cash (KHR)', type: 'cash', currency: 'KHR', initialBalance: 0, icon: '💵', color: '#10b981' },
+    { id: 'wal_cash_usd', name: 'សាច់ប្រាក់ ($)', nameEn: 'Cash (USD)', type: 'cash', currency: 'USD', initialBalance: 0, icon: '💵', color: '#059669' },
+    { id: 'wal_bank_khr', name: 'ធនាគារ (ABA) (៛)', nameEn: 'ABA Bank (KHR)', type: 'bank', currency: 'KHR', initialBalance: 0, icon: '🏦', color: '#0284c7' },
+    { id: 'wal_bank', name: 'ធនាគារ (ABA) ($)', nameEn: 'ABA Bank (USD)', type: 'bank', currency: 'USD', initialBalance: 0, icon: '🏦', color: '#2563eb' }
   ];
 
   function uid(prefix) {
@@ -141,9 +143,11 @@
     const state = createEmptyState({ language: 'km', displayCurrency: 'USD', exchangeRate: 4000 });
 
     state.wallets = [
-      { id: 'wal_cash', name: 'សាច់ប្រាក់', nameEn: 'Cash Wallet', type: 'cash', currency: 'KHR', initialBalance: 600000, icon: '💵', color: '#10b981' },
-      { id: 'wal_aba', name: 'ធនាគារ (ABA)', nameEn: 'ABA Bank', type: 'bank', currency: 'USD', initialBalance: 1250, icon: '🏦', color: '#2563eb' },
-      { id: 'wal_wing', name: 'កាបូប Wing', nameEn: 'Wing E-Wallet', type: 'ewallet', currency: 'KHR', initialBalance: 350000, icon: '📱', color: '#84cc16' }
+      { id: 'wal_cash', name: 'សាច់ប្រាក់ (៛)', nameEn: 'Cash (KHR)', type: 'cash', currency: 'KHR', initialBalance: 600000, icon: '💵', color: '#10b981' },
+      { id: 'wal_cash_usd', name: 'សាច់ប្រាក់ ($)', nameEn: 'Cash (USD)', type: 'cash', currency: 'USD', initialBalance: 0, icon: '💵', color: '#059669' },
+      { id: 'wal_aba_khr', name: 'ធនាគារ (ABA) (៛)', nameEn: 'ABA Bank (KHR)', type: 'bank', currency: 'KHR', initialBalance: 850000, icon: '🏦', color: '#0284c7' },
+      { id: 'wal_aba', name: 'ធនាគារ (ABA) ($)', nameEn: 'ABA Bank (USD)', type: 'bank', currency: 'USD', initialBalance: 1250, icon: '🏦', color: '#2563eb' },
+      { id: 'wal_wing', name: 'កាបូប Wing (៛)', nameEn: 'Wing E-Wallet (KHR)', type: 'ewallet', currency: 'KHR', initialBalance: 350000, icon: '📱', color: '#84cc16' }
     ];
 
     const txs = [];
@@ -328,6 +332,153 @@
     return state;
   }
 
+  function findWalletForCurrency(wallets, currency, preferredWalletId) {
+    const list = Array.isArray(wallets) ? wallets : [];
+    const curr = normalizeCurrency(currency);
+    const pref = preferredWalletId ? list.find((w) => w.id === preferredWalletId) : null;
+    if (pref && normalizeCurrency(pref.currency) === curr) {
+      return pref;
+    }
+    if (pref) {
+      const sameType = list.find((w) => normalizeCurrency(w.currency) === curr && w.type === pref.type);
+      if (sameType) return sameType;
+    }
+    return list.find((w) => normalizeCurrency(w.currency) === curr) || null;
+  }
+
+  function ensureDualCurrencyAccounts(state) {
+    if (!state || !Array.isArray(state.wallets)) return false;
+    let changed = false;
+    const wallets = state.wallets;
+    const usedIds = new Set(wallets.map((w) => w.id));
+    const nextId = (base) => {
+      if (!usedIds.has(base)) {
+        usedIds.add(base);
+        return base;
+      }
+      let i = 2;
+      while (usedIds.has(`${base}_${i}`)) i += 1;
+      const candidate = `${base}_${i}`;
+      usedIds.add(candidate);
+      return candidate;
+    };
+
+    const isBankWallet = (w) => w.type === 'bank' || /aba|bank|ធនាគារ/i.test(String(w.name || '') + ' ' + String(w.nameEn || ''));
+    const hasBankUsd = wallets.some((w) => isBankWallet(w) && normalizeCurrency(w.currency) === 'USD');
+    const hasBankKhr = wallets.some((w) => isBankWallet(w) && normalizeCurrency(w.currency) === 'KHR');
+
+    if (hasBankKhr && !hasBankUsd) {
+      wallets.push({
+        id: nextId(usedIds.has('wal_bank') ? 'wal_bank_usd' : 'wal_bank'),
+        name: 'ធនាគារ (ABA) ($)',
+        nameEn: 'ABA Bank (USD)',
+        type: 'bank',
+        currency: 'USD',
+        initialBalance: 0,
+        icon: '🏦',
+        color: '#2563eb'
+      });
+      changed = true;
+    }
+    if (hasBankUsd && !hasBankKhr) {
+      wallets.push({
+        id: nextId('wal_bank_khr'),
+        name: 'ធនាគារ (ABA) (៛)',
+        nameEn: 'ABA Bank (KHR)',
+        type: 'bank',
+        currency: 'KHR',
+        initialBalance: 0,
+        icon: '🏦',
+        color: '#0284c7'
+      });
+      changed = true;
+    }
+
+    const hasCashKhr = wallets.some((w) => w.type === 'cash' && normalizeCurrency(w.currency) === 'KHR');
+    const hasCashUsd = wallets.some((w) => w.type === 'cash' && normalizeCurrency(w.currency) === 'USD');
+    if (hasCashKhr && !hasCashUsd) {
+      wallets.push({
+        id: nextId('wal_cash_usd'),
+        name: 'សាច់ប្រាក់ ($)',
+        nameEn: 'Cash (USD)',
+        type: 'cash',
+        currency: 'USD',
+        initialBalance: 0,
+        icon: '💵',
+        color: '#059669'
+      });
+      changed = true;
+    }
+    if (hasCashUsd && !hasCashKhr) {
+      wallets.push({
+        id: nextId('wal_cash'),
+        name: 'សាច់ប្រាក់ (៛)',
+        nameEn: 'Cash (KHR)',
+        type: 'cash',
+        currency: 'KHR',
+        initialBalance: 0,
+        icon: '💵',
+        color: '#10b981'
+      });
+      changed = true;
+    }
+
+    if (!wallets.some((w) => normalizeCurrency(w.currency) === 'USD')) {
+      wallets.push({
+        id: nextId('wal_bank_usd'),
+        name: 'ធនាគារ (ABA) ($)',
+        nameEn: 'ABA Bank (USD)',
+        type: 'bank',
+        currency: 'USD',
+        initialBalance: 0,
+        icon: '🏦',
+        color: '#2563eb'
+      });
+      changed = true;
+    }
+    if (!wallets.some((w) => normalizeCurrency(w.currency) === 'KHR')) {
+      wallets.push({
+        id: nextId('wal_cash'),
+        name: 'សាច់ប្រាក់ (៛)',
+        nameEn: 'Cash (KHR)',
+        type: 'cash',
+        currency: 'KHR',
+        initialBalance: 0,
+        icon: '💵',
+        color: '#10b981'
+      });
+      changed = true;
+    }
+
+    // Migrate any existing mismatched income/expense transactions so USD stays strictly in USD accounts
+    for (const tx of (state.transactions || [])) {
+      if (tx.type !== 'income' && tx.type !== 'expense') continue;
+      const curr = normalizeCurrency(tx.currency);
+      const srcW = wallets.find((w) => w.id === tx.walletId);
+      if (!srcW || normalizeCurrency(srcW.currency) !== curr) {
+        const target = findWalletForCurrency(wallets, curr, tx.walletId);
+        if (target && target.id !== tx.walletId) {
+          tx.walletId = target.id;
+          changed = true;
+        }
+      }
+    }
+
+    for (const rec of (state.recurring || [])) {
+      const curr = normalizeCurrency(rec.currency);
+      const srcW = wallets.find((w) => w.id === rec.walletId);
+      if (!srcW || normalizeCurrency(srcW.currency) !== curr) {
+        const target = findWalletForCurrency(wallets, curr, rec.walletId);
+        if (target && target.id !== rec.walletId) {
+          rec.walletId = target.id;
+          changed = true;
+        }
+      }
+    }
+
+    return changed;
+  }
+
   function getWalletBalances(state) {
     const map = {};
     const wallets = state.wallets || [];
@@ -337,17 +488,17 @@
 
     for (const tx of (state.transactions || [])) {
       const amt = Number(tx.amount) || 0;
-      if (tx.type === 'income') {
-        if (map[tx.walletId] !== undefined) {
-          const w = wallets.find((item) => item.id === tx.walletId);
-          const inWalletCurr = convertExact(amt, tx.currency, w.currency, state.settings.exchangeRate);
-          map[tx.walletId] += inWalletCurr;
-        }
-      } else if (tx.type === 'expense') {
-        if (map[tx.walletId] !== undefined) {
-          const w = wallets.find((item) => item.id === tx.walletId);
-          const inWalletCurr = convertExact(amt, tx.currency, w.currency, state.settings.exchangeRate);
-          map[tx.walletId] -= inWalletCurr;
+      if (tx.type === 'income' || tx.type === 'expense') {
+        const sign = tx.type === 'income' ? 1 : -1;
+        const srcW = wallets.find((item) => item.id === tx.walletId);
+        const txCurr = normalizeCurrency(tx.currency || (srcW && srcW.currency));
+        if (srcW && normalizeCurrency(srcW.currency) === txCurr && map[srcW.id] !== undefined) {
+          map[srcW.id] += sign * amt;
+        } else {
+          const targetW = findWalletForCurrency(wallets, txCurr, tx.walletId);
+          if (targetW && map[targetW.id] !== undefined) {
+            map[targetW.id] += sign * amt;
+          }
         }
       } else if (tx.type === 'transfer') {
         if (map[tx.walletId] !== undefined) {
@@ -1215,6 +1366,8 @@
     makeDateString,
     createEmptyState,
     createDemoState,
+    findWalletForCurrency,
+    ensureDualCurrencyAccounts,
     getWalletBalances,
     getTotalNetBalance,
     getSeparateNetBalances,

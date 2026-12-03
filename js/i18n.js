@@ -253,7 +253,9 @@
       codeCopiedToast: 'បានចម្លងលេខកូដថ្មីរួចរាល់',
       useCodeToLoginBtn: 'យកទៅចូលគណនីឥឡូវ',
       errAccountContactMismatch: 'ឈ្មោះគណនី លេខទូរស័ព្ទ និង Gmail មិនត្រូវគ្នានឹងគណនីតែមួយទេ',
-      errServerUnavailable: 'មិនអាចភ្ជាប់ទៅ Server បានទេ សូមពិនិត្យការតភ្ជាប់ Wi-Fi ឬអ៊ីនធឺណិត'
+      errServerUnavailable: 'មិនអាចភ្ជាប់ទៅ Server បានទេ សូមពិនិត្យការតភ្ជាប់ Wi-Fi ឬអ៊ីនធឺណិត',
+      usdIsolatedHint: 'ប្រាក់ដុល្លារ ($) លោតចូលគណនី $ ដោយផ្ទាល់ — មិនពាក់ព័ន្ធនឹងលុយរៀលទេ',
+      khrIsolatedHint: 'ប្រាក់រៀល (៛) លោតចូលគណនី ៛ ដោយផ្ទាល់ — មិនពាក់ព័ន្ធនឹងប្រាក់ដុល្លារទេ'
     },
     en: {
       appName: 'My Wallet',
@@ -492,7 +494,9 @@
       codeCopiedToast: 'New passcode copied',
       useCodeToLoginBtn: 'Fill into Log In',
       errUserNotFound: 'Account not found — please check and try again',
-      errServerUnavailable: 'Cannot reach the server — check your Wi-Fi connection'
+      errServerUnavailable: 'Cannot reach the server — check your Wi-Fi connection',
+      usdIsolatedHint: 'USD ($) goes directly into a USD ($) account — never mixed with Khmer Riel',
+      khrIsolatedHint: 'KHR (៛) goes directly into a KHR (៛) account — never mixed with USD'
     }
   };
 

@@ -329,6 +329,24 @@
         assertEqual(byGmail.account.username, 'sokha01', 'Login by Gmail succeeds');
       });
 
+      await runTest('Dual ABA/Cash wallets isolate USD income from Khmer Riel and migrate mismatched legacy state', () => {
+        const legacy = Engine.createEmptyState();
+        legacy.wallets = [
+          { id: 'wal_cash', name: 'សាច់ប្រាក់', type: 'cash', currency: 'KHR', initialBalance: 3770000, icon: '💵', color: '#10b981' },
+          { id: 'wal_bank', name: 'ធនាគារ (ABA)', type: 'bank', currency: 'KHR', initialBalance: 4049000, icon: '🏦', color: '#2563eb' }
+        ];
+        legacy.transactions = [
+          { id: 'u1', type: 'income', amount: 20, currency: 'USD', walletId: 'wal_cash', categoryId: 'inc_salary', date: '2026-12-03' }
+        ];
+        const changed = Engine.ensureDualCurrencyAccounts(legacy);
+        assertEqual(changed, true, 'Adds missing USD Cash/ABA accounts and routes USD tx');
+        assertOk(legacy.wallets.some((w) => w.type === 'bank' && w.currency === 'USD'), 'Has ABA USD wallet');
+        assertOk(legacy.wallets.some((w) => w.type === 'bank' && w.currency === 'KHR'), 'Has ABA KHR wallet');
+        const sep = Engine.getSeparateNetBalances(legacy);
+        assertEqual(sep.USD, 20, 'USD income $20 goes strictly to USD balance');
+        assertEqual(sep.KHR, 7819000, 'KHR balance untouched by $20 USD income');
+      });
+
       const passed = results.filter((r) => r.ok).length;
       const failed = results.length - passed;
       document.getElementById('summary').innerHTML =

@@ -357,3 +357,19 @@ test('Auth enforces unique phone/gmail (incl. Khmer numerals) and supports phone
   const byGmail = await Auth.loginAccount(storage, Engine, { username: 'SOKHA@gmail.com', password: 'pass1234' });
   assert.equal(byGmail.account.username, 'sokha01');
 });
+
+test('Dual ABA/Cash wallets keep USD income strictly isolated from Khmer Riel', () => {
+  const legacy = Engine.createEmptyState();
+  legacy.wallets = [
+    { id: 'wal_cash', name: 'សាច់ប្រាក់', type: 'cash', currency: 'KHR', initialBalance: 3770000, icon: '💵', color: '#10b981' },
+    { id: 'wal_bank', name: 'ធនាគារ (ABA)', type: 'bank', currency: 'KHR', initialBalance: 4049000, icon: '🏦', color: '#2563eb' }
+  ];
+  legacy.transactions = [
+    { id: 'u1', type: 'income', amount: 20, currency: 'USD', walletId: 'wal_cash', categoryId: 'inc_salary', date: '2026-12-03' }
+  ];
+  assert.equal(Engine.ensureDualCurrencyAccounts(legacy), true);
+  assert.equal(legacy.wallets.some((w) => w.type === 'bank' && w.currency === 'USD'), true);
+  assert.equal(legacy.wallets.some((w) => w.type === 'bank' && w.currency === 'KHR'), true);
+  const sep = Engine.getSeparateNetBalances(legacy);
+  assert.deepEqual(sep, { USD: 20, KHR: 7819000 });
+});
