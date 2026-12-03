@@ -1,22 +1,17 @@
-const CACHE_NAME = 'my-wallet-pwa-v26';
+const CACHE_NAME = 'my-wallet-pwa-v27';
 const ASSETS = [
   './',
   './index.html',
-  './manifest.webmanifest?v=20',
-  './css/styles.css?v=23',
+  './manifest.webmanifest?v=21',
+  './css/styles.css?v=27',
   './js/i18n.js?v=26',
   './js/engine.js?v=15',
   './js/auth.js?v=25',
   './js/charts.js?v=14',
   './js/pdf.js?v=20',
-  './js/app.js?v=26',
+  './js/app.js?v=27',
   './icons/khmer-crest.png?v=20',
-  './icons/khmer-crest-512.png?v=20',
-  './icons/khmer-apsara.png?v=17',
-  './icons/corner-tl.png?v=13',
-  './icons/corner-tr.png?v=13',
-  './icons/corner-bl.png?v=13',
-  './icons/corner-br.png?v=13'
+  './icons/khmer-crest-512.png?v=20'
 ];
 
 self.addEventListener('install', (event) => {

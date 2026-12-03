@@ -655,33 +655,15 @@
     });
   }
 
-  function renderKbachWing(flip) {
-    return `
-      <svg class="kbach-wing${flip ? ' flip' : ''}" viewBox="0 0 64 24" aria-hidden="true">
-        <defs>
-          <linearGradient id="kbGold${flip ? 'R' : 'L'}" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#fae59f"/>
-            <stop offset="55%" stop-color="#d7a440"/>
-            <stop offset="100%" stop-color="#9e6d1c"/>
-          </linearGradient>
-        </defs>
-        <path fill="url(#kbGold${flip ? 'R' : 'L'})" d="M62,13 C52,13 46,6 37,5 C30,4 26,8 22,11 C27,9 32,9 37,11 C31,12 24,13 15,11 C19,7 22,4 27,3 C18,2 11,7 4,12 C11,16 20,19 31,18 C25,16 21,15 18,14 C27,15 35,15 43,14 C48,14 54,15 62,13 Z"/>
-        <circle cx="57" cy="13" r="2.1" fill="#fae59f"/>
-      </svg>
-    `;
-  }
-
   function renderPeriodBar(mode) {
     const label = mode === 'year'
       ? `${ui.selectedYear}`
       : I.getMonthLabel(lang(), ui.selectedMonth, ui.selectedYear);
     return `
-      <div class="period-bar khmer-period-bar">
+      <div class="period-bar">
         <button class="period-nav-btn" data-action="${mode === 'year' ? 'prev-year' : 'prev-month'}" type="button" aria-label="Previous">‹</button>
         <div class="period-label-wrap">
-          ${renderKbachWing(false)}
-          <div class="period-label">${escapeHtml(label)}</div>
-          ${renderKbachWing(true)}
+          <div class="period-label">📅 ${escapeHtml(label)}</div>
         </div>
         <button class="period-nav-btn" data-action="${mode === 'year' ? 'next-year' : 'next-month'}" type="button" aria-label="Next">›</button>
       </div>
@@ -839,8 +821,7 @@
     ` : '';
 
     return `
-      <section class="hero-card khmer-hero-card">
-        <img class="hero-goddess-art" src="./icons/khmer-apsara.png?v=17" alt="" aria-hidden="true" />
+      <section class="hero-card">
         <div class="hero-top">
           <div class="hero-profile-row">
             <button id="btn-hero-avatar" class="hero-avatar-btn" data-action="pick-avatar" type="button" title="${escapeHtml(t(currentAccount && currentAccount.avatar ? 'changePhoto' : 'uploadPhoto'))}" aria-label="${escapeHtml(t(currentAccount && currentAccount.avatar ? 'changePhoto' : 'uploadPhoto'))}">
